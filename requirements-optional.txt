@@ -1,0 +1,9 @@
+# The QuantLib examples, the notebooks (./run_notebooks.sh) and the smoke test.
+-r requirements.txt
+aadc-quantlib
+QuantLib==1.38
+pandas
+matplotlib
+nbconvert
+ipykernel
+pytest

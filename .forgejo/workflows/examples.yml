@@ -1,0 +1,67 @@
+# Run every example and the CPU notebooks on the released aadc from PyPI.
+#
+# Triggers: pushes to branches of this repository (only people with write access can push), a nightly run, and
+# manual dispatch. Deliberately NOT pull_request: the repository is public and the runner is a shared CI machine,
+# so code from forks is not run here.
+name: examples
+
+on:
+  push:
+    branches: ['**']
+  schedule:
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+
+jobs:
+  examples:
+    runs-on: linux-wheels
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12', '3.14']
+    steps:
+      - name: Check out
+        run: |
+          set -eu
+          rm -rf src && git init -q src && cd src
+          git fetch -q --depth 1 "${{ github.server_url }}/${{ github.repository }}.git" "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - name: Python ${{ matrix.python }} venv with aadc from PyPI
+        run: |
+          set -eu
+          PY=$(command -v python${{ matrix.python }} || true)
+          if [ -z "$PY" ]; then
+            uv python install ${{ matrix.python }} >/dev/null
+            PY=$(uv python find ${{ matrix.python }})
+          fi
+          rm -rf venv && "$PY" -m venv venv
+          venv/bin/pip install -q --upgrade pip
+          # public PyPI only: the released wheel and its NumPy, exactly what a user gets (README stage 1: aadc alone)
+          venv/bin/pip install -q --index-url https://pypi.org/simple -r src/requirements.txt
+          venv/bin/python -c "import sys, aadc, numpy; print(sys.version.split()[0], 'aadc', aadc.__version__, 'numpy', numpy.__version__)"
+
+      - name: Examples, aadc only (README stage 1; the QuantLib examples must be skipped)
+        run: |
+          set -o pipefail
+          cd src && PYTHON=../venv/bin/python ./run_all.sh | tee ../stage1.log
+          grep -q 'SKIPPED (aadc-quantlib not installed)' ../stage1.log
+
+      - name: Optional packages (README stage 2)
+        run: |
+          set -eu
+          venv/bin/pip install -q --index-url https://pypi.org/simple -r src/requirements-optional.txt scipy
+          venv/bin/python -c "import importlib.metadata as m; print('aadc-quantlib', m.version('aadc-quantlib'), 'QuantLib', m.version('QuantLib'))"
+
+      - name: Examples, with aadc-quantlib
+        run: cd src && PYTHON=../venv/bin/python ./run_all.sh
+
+      - name: Notebooks (CPU)
+        # The README's steps, but WITHOUT its optional AVX-512 export: NPY_DISABLE_CPU_FEATURES is deliberately unset.
+        # With aadc 2.37.1 on an AVX-512 CPU (this runner) the QuantLib notebook must then set it in its own first
+        # cell, which is what a user who skips the export (or starts `jupyter lab` directly) depends on.
+        run: cd src && unset NPY_DISABLE_CPU_FEATURES && PYTHON=../venv/bin/python ./run_notebooks.sh
+
+      - name: Smoke test
+        run: cd src && ../venv/bin/python -m pytest tests/ -q -p no:cacheprovider
