@@ -46,7 +46,7 @@ whichever loop engines this machine has:
 `compile()` keeps that loop on the CPU, says why, and issues a `LoopEngineFallbackWarning`. The notebook therefore runs
 on any machine. Without a GPU it shows the CPU results and lists why each GPU engine was not used.
 
-**You need:** `aadc` 2.38.0 or later, `pip install -U aadc aadc-quantlib` and `pip install QuantLib==1.38 pandas
+**You need:** `aadc` 2.39.0 or later, `pip install -U aadc aadc-quantlib` and `pip install QuantLib==1.38 pandas
 matplotlib`. In `aadc-quantlib` every QuantLib `Real` is an `aadc.idouble`. The standard `QuantLib` wheel (plain
 doubles) is the reference. **On Linux with an AMD GPU**, start Jupyter with `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in
 the environment, so that the HIP runtime can still be loaded after `import aadc`; the other engines do not need it.

@@ -15,9 +15,9 @@ What the notebook checks (recorded at S0 = 100, σ = 0.20; replayed at S0 = 105,
 2. adjoints d/dS0 and d/dσ against the same maths recorded unrolled;
 3. adjoints against central finite differences.
 
-The stored outputs come from a headless run on aadc 2.38.0.
+The stored outputs come from a headless run on aadc 2.39.0.
 
 ```sh
-pip install "aadc>=2.38.0,<3" jupyterlab
+pip install "aadc>=2.39.0,<3" jupyterlab
 jupyter lab loop_regression_learn.ipynb
 ```

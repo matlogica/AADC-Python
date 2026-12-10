@@ -3,8 +3,8 @@
 Ordinary QuantLib C++ code (curves, swaps, the discounting engine) from the AADC-enabled QuantLib (the
 `aadc-quantlib` wheel from PyPI: QuantLib 1.38 with its sources adapted to AADC's active number type), recorded once by
 `aadc` and replayed on an NVIDIA, an Apple and an AMD GPU and on their CPUs, with no CUDA, Metal or HIP code written
-for it. One valuation plus 18 adjoint Greeks took **3.38 ms** on the NVIDIA GPU, **10.94 ms** on the Apple GPU and
-290 ms on the 2-CU AMD integrated GPU (GPU f32, single runs: upper bounds). In single precision on the GPU, the results agree with the CPU double-precision
+for it. One valuation plus 18 adjoint Greeks took **3.39 ms** on the NVIDIA GPU, **10.4 ms** on the Apple GPU and
+227 ms on the 2-CU AMD integrated GPU (GPU f32, single runs: upper bounds). In single precision on the GPU, the results agree with the CPU double-precision
 replay within 0.0002 Monte Carlo standard errors on all three. The tables below give the full numbers, the
 precision of each row and the caveats.
 
@@ -15,12 +15,14 @@ of the time-averaged EPE. The QuantLib code is recorded once, inside `aadc.loop_
 is replayed on every engine. The model, path function and recording are the ones in `aadc_ql_irs_gpu.ipynb`; to run
 it at this size, set `N = 49_152`, `N_SWAPS = 300`, `HORIZON_YEARS = 10`.
 
-**Software, the same on all three machines:** aadc 2.37.1 installed from PyPI, aadc-quantlib 1.38.10 and QuantLib
-1.38 from PyPI, NumPy 2.5.5, Python 3.13, no licence file (Community Edition).
+**Software, the same on all three machines:** aadc 2.39.0, aadc-quantlib 1.38.10 and QuantLib 1.38, all installed
+from PyPI, NumPy 2.5.5, Python 3.13, no licence file (Community Edition).
 
-**Which run.** Every number on this page, except the one marked in footnote 1, comes from one session per machine
-on 2026-12-08, all three with the same wheels. Within a session each configuration was timed several times; the tables give the median of those
-repeats (the source notebooks report median ± IQR).
+**Which run.** Every number on this page comes from one session per machine on 2026-12-10, all three with the same
+wheels. Within a session each configuration was timed several times; the tables give the median of those repeats (the
+source notebooks report median ± IQR). Other load during the sessions: on the NVIDIA machine, none (the GPU was
+reserved for the run); on the Apple machine, a virtual machine kept about 1 CPU core busy; on the AMD machine, a server
+process kept about 2–3 CPU cores busy.
 
 **Caveats.**
 - These are **single runs**: one session per machine, on machines shared with other work. Read every time as an
@@ -37,29 +39,28 @@ repeats (the source notebooks report median ± IQR).
 | | NVIDIA RTX PRO 5000 Blackwell | Apple M5 Max (40-core GPU) | AMD Ryzen iGPU gfx1036 (2 CUs) |
 |---|---|---|---|
 | CPU of the same machine | AMD EPYC 7643, 48 cores | Apple M5 Max, 18 cores | AMD Ryzen 9 9950X3D2, 16 cores |
-| **GPU f32, fast engine** | **3.38** (`sass-fast`) | 11.07 (`metal-fast`) | **290** (`amdgpu-fast`) ¹ |
-| GPU f32, standard engine | 4.36 (`sass`) | **10.94** (`metal`) | 291 (`amdgpu`) ¹ |
-| CPU f32, `jit-f32`, 1 thread | 409 | — ² | 203 |
-| CPU f64, `jit`, 1 thread | 770 | 536 | 369 |
-| CPU f32, `jit-f32`, engine loop thread pool ³ | 16.6 (32 threads) | — ⁴ | 18.9 (32 threads) |
-| CPU f64, `jit`, engine loop thread pool ³ | 32.7 (64 threads) | 46.8 (18 threads) | 30.7 (32 threads) |
-| **best GPU f32 vs CPU `jit-f32` 1 thread** (both f32: like for like) | **121×** | — ² | **0.70×** (the CPU is faster) |
-| best GPU f32 vs CPU `jit` 1 thread (f32 vs f64) | 228× | 49× | 1.3× |
-| **best GPU f32 vs CPU `jit-f32` thread pool** (both f32: like for like) | **4.9×** | — ⁴ | 0.065× (the CPU is faster) |
-| best GPU f32 vs CPU `jit` thread pool (f32 vs f64) | 9.7× | 4.3× | 0.11× (the CPU is faster) |
-| plain QuantLib, Python loop, 1 thread, f64, **value only** (scaled to 49,152 paths) | 50,062 (50 s) | 22,960 (23 s) | 23,295 (23 s) |
-| plain QuantLib, Python loop, 1 thread, f64, **value + 18 Greeks by central bump-and-revalue** (37 valuations, scaled) | 1,852,286 (31 min) | 849,515 (14 min) | 861,930 (14 min) |
+| **GPU f32, fast engine** | **3.39** (`sass-fast`) | **10.4** (`metal-fast`) | **227** (`amdgpu-fast`) ¹ |
+| GPU f32, standard engine | 4.37 (`sass`) | 10.7 (`metal`) | 229 (`amdgpu`) ¹ |
+| CPU f32, `jit-f32`, 1 thread | 405 | — ² | 206 |
+| CPU f64, `jit`, 1 thread | 714 | 557 | 399 |
+| CPU f32, `jit-f32`, engine loop thread pool ³ | 28.8 (32 threads) | — ⁴ | 28.0 (32 threads) |
+| CPU f64, `jit`, engine loop thread pool ³ | 34.1 (64 threads) | 51.4 (18 threads) | 32.0 (32 threads) |
+| **best GPU f32 vs CPU `jit-f32` 1 thread** (both f32: like for like) | **119×** | — ² | **0.91×** (the CPU is faster) |
+| best GPU f32 vs CPU `jit` 1 thread (f32 vs f64) | 211× | 54× | 1.8× |
+| **best GPU f32 vs CPU `jit-f32` thread pool** (both f32: like for like) | **8.5×** | — ⁴ | 0.12× (the CPU is faster) |
+| best GPU f32 vs CPU `jit` thread pool (f32 vs f64) | 10× | 4.9× | 0.14× (the CPU is faster) |
+| plain QuantLib, Python loop, 1 thread, f64, **value only** (scaled to 49,152 paths) | 50,255 (50 s) | 23,548 (24 s) | 24,454 (24 s) |
+| plain QuantLib, Python loop, 1 thread, f64, **value + 18 Greeks by central bump-and-revalue** (37 valuations, scaled) | 1,859,418 (31 min) | 871,268 (15 min) | 904,796 (15 min) |
 
-¹ Measured while other processes kept about 3 CPU cores busy; a separate earlier session on the same machine
-  (2026-12-07), with no competing load and the same aadc 2.37.1 wheel, measured 226 ms. The 2-CU integrated GPU here is a correctness and
-  portability result, not a speed one.
-² On Apple silicon, `jit-f32` ran the loop on the generic CPU loop (1,241 ms), not as vector code, so there is no
+¹ The `amdgpu-asm-fast` and `amdgpu-asm` engines measured the same (226 and 230 ms). The 2-CU integrated GPU here is a
+  correctness and portability result, not a speed one.
+² On Apple silicon, `jit-f32` ran the loop on the generic CPU loop (1,270 ms), not as vector code, so there is no
   like-for-like single-precision CPU figure.
-³ The engine's own loop thread pool, which splits a loop's paths across threads, forward and reverse. In aadc 2.37 it
-  is set through the C interface only; the Python API does not expose it yet, and the notebook does not show it. The
+³ The engine's own loop thread pool, which splits a loop's paths across threads, forward and reverse. In aadc 2.39 it
+  is set through the C interface only; the Python API does not expose it, and the notebook does not show it. The
   pool size shown is the fastest of the sizes tried on that machine (`jit-f32` capped at 32 threads).
-⁴ On Apple silicon `jit-f32` has no vector engine (see ²): its thread-pool run used the generic CPU loop (172.9 ms on
-  18 threads), so there is no like-for-like single-precision figure.
+⁴ On Apple silicon `jit-f32` has no vector engine (see ²): its thread-pool run used the generic CPU loop (180.7 ms on
+  16 threads), so there is no like-for-like single-precision figure.
 
 `ptx` / `ptx-fast` on the NVIDIA GPU: `compile()` kept the loop on the CPU because this loop body's PTX is larger
 than aadc's limit for PTX compiled at the first replay ("2689 KB of PTX text (limit 1024 KB)"). `sass` / `sass-fast` compile directly for the GPU and are
@@ -72,11 +73,6 @@ the NVIDIA engines that ran.
 | GPU single precision vs CPU double precision: avg EPE, EPE and E[V] profiles, 18 Greeks | worst 0.0001–0.0002 Monte Carlo s.e. (Greeks 0.0000 s.e.) |
 | t = 0 value vs QuantLib NPV, relative to the gross PV | CPU 3.4e-15 to 3.5e-15; GPU 4.6e-9 to 1.2e-8 |
 | E[D(0,t) V(t)] vs QuantLib PV of the later cash flows, 20 horizons | worst 2.82 s.e. (85 % within 2 s.e.) |
-| aadc (CPU, double) vs plain QuantLib on the same 192 paths, 1,176 outputs | 2e-13 to 3e-13 relative; 0 CDF indicators differ |
-| adjoint vs bump-and-revalue, 18 Greeks | 1.2e-8 to 1.8e-8 relative (0.0000 s.e.) |
-
-## aadc 2.37.1 on CPUs with AVX-512
-
-These runs used aadc 2.37.1. On some CPUs with AVX-512 that version needed NumPy kept off its AVX-512 code paths while
-the loop was recorded (`NPY_DISABLE_CPU_FEATURES`), and the AMD run above set it. It does not affect the replayed
-kernel. From aadc 2.38.0 it is not needed.
+| aadc (CPU, double) vs plain QuantLib on the same 192 paths, 1,176 outputs | 3e-14 to 3e-13 relative; 0 CDF indicators differ |
+| adjoint vs bump-and-revalue of the recorded kernel, 18 Greeks | 1.2e-8 to 1.8e-8 relative (0.0000 s.e.) |
+| adjoint vs bump-and-revalue of plain QuantLib (no recording), 4 Greeks, the same 192 paths | 5.9e-10 to 1.0e-9 relative |
