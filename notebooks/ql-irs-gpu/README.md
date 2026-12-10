@@ -1,6 +1,9 @@
 # QuantLib inside an aadc loop, on the GPU
 
 **What this shows: ordinary C++ library code, here QuantLib, running on the GPU with adjoint Greeks and no GPU code.**
+**See it run:** the executed notebooks with GPU results, one per GPU:
+[NVIDIA RTX PRO 5000 Blackwell](results/nvidia-rtx-pro-5000.ipynb) · [Apple M5 Max](results/apple-m5-max.ipynb) ·
+[AMD Radeon gfx1036](results/amd-gfx1036.ipynb). [`RESULTS.md`](RESULTS.md) puts their numbers side by side.
 The C++ library is the AADC-enabled QuantLib (the `aadc-quantlib` wheel from PyPI): QuantLib 1.38 with its sources
 adapted to AADC's active number type, used through QuantLib's ordinary Python API (yield curves, swaps, the
 discounting engine). `aadc` records it once and replays the recording on NVIDIA, Apple and AMD GPUs and on the CPU.
@@ -16,6 +19,7 @@ plain QuantLib and against bump-and-revalue.
 |---|---|
 | `aadc_ql_irs_gpu.ipynb` | the notebook; the stored outputs are from a CPU-only run at the default (small) size |
 | `RESULTS.md` | measured times and agreement on an NVIDIA, an Apple and an AMD GPU, at full size |
+| `results/` | the notebook executed at full size on each of the three GPUs, with all outputs: [NVIDIA RTX PRO 5000](results/nvidia-rtx-pro-5000.ipynb), [Apple M5 Max](results/apple-m5-max.ipynb), [AMD gfx1036](results/amd-gfx1036.ipynb) |
 | `gpu_helpers.py` | GPU/CPU description, timing statistics, and the collector for aadc's "ran on the CPU" notice |
 | `build_notebook.py` | regenerates the notebook without outputs |
 
@@ -44,5 +48,6 @@ Which GPUs work:
   `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in its environment, or the engine may not load the HIP
   runtime and stays on the CPU (`libamdhip64 not found`). The other engines do not need it.
 
-To reproduce the full-size runs in `RESULTS.md`, set `N = 49_152`, `N_SWAPS = 300`, `HORIZON_YEARS = 10` in the
-parameters cell.
+To reproduce the full-size runs in `RESULTS.md` and `results/`, set `N = 49_152`, `N_SWAPS = 300`,
+`HORIZON_YEARS = 10` in the parameters cell. That is the only change in the executed copies in `results/`. They are
+results, not part of `run_notebooks.sh`, which runs `aadc_ql_irs_gpu.ipynb` itself, on the CPU.

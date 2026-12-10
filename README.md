@@ -157,10 +157,14 @@ every delta matches plain-QuantLib bumps (1e-6 of the total absolute delta): yes
 [`notebooks/ql-irs-gpu/aadc_ql_irs_gpu.ipynb`](notebooks/ql-irs-gpu/aadc_ql_irs_gpu.ipynb) records QuantLib inside a
 `loop_reduce` over Hull–White paths and replays it on the GPU. For 300 swaps on 49,152 paths × 21 dates, one valuation
 of the exposure profile plus 18 adjoint Greeks took 3.39 ms on an NVIDIA RTX PRO 5000 Blackwell (`sass-fast`) and
-10.4 ms on an Apple M5 Max GPU (`metal-fast`), in single precision, in single runs on shared machines. On one thread of
-the same machine's CPU the kernel took 714 ms (AMD EPYC 7643) and 557 ms (Apple M5 Max) in double precision; in single
-precision the EPYC took 405 ms. The GPU results agree with the double-precision CPU results within 0.0002 Monte Carlo
-standard errors. [`RESULTS.md`](notebooks/ql-irs-gpu/RESULTS.md) has all the measurements, and the notebook's
+10.5 ms on an Apple M5 Max GPU (`metal-fast`), in single precision, in single runs on shared machines. On one thread of
+the same machine's CPU the kernel took 705 ms (AMD EPYC 7643) and 546 ms (Apple M5 Max) in double precision; in single
+precision the EPYC took 402 ms. The GPU results agree with the double-precision CPU results within 0.0001 Monte Carlo
+standard errors. **See the executed notebooks with GPU results:**
+[NVIDIA RTX PRO 5000](notebooks/ql-irs-gpu/results/nvidia-rtx-pro-5000.ipynb),
+[Apple M5 Max](notebooks/ql-irs-gpu/results/apple-m5-max.ipynb) and
+[AMD gfx1036](notebooks/ql-irs-gpu/results/amd-gfx1036.ipynb).
+[`RESULTS.md`](notebooks/ql-irs-gpu/RESULTS.md) has all the measurements side by side, and the notebook's
 [README](notebooks/ql-irs-gpu/README.md) lists the GPUs each engine supports.
 
 ### C++
