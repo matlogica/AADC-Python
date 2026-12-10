@@ -1,2 +1,2 @@
 # The examples (./run_all.sh). aadc brings NumPy and SciPy.
-aadc>=2.38.0,<3
+aadc>=2.39.0,<3

@@ -33,9 +33,7 @@ def bs_float(spot, vol):
 
 
 with aadc.record_kernel() as kernel:
-    # The inputs are plain idoubles, created before the solve; the solver function closes over them. (Up to aadc
-    # 2.38.0, an element of an active aadc.array indexed INSIDE the solver function is recorded as a
-    # constant: take such elements out before the solve, as here.)
+    # The inputs are idoubles; the solver function closes over them.
     spot = aadc.idouble(100.0); spot_arg = spot.mark_as_input()
     price = aadc.idouble(10.0); price_arg = price.mark_as_input()
     vol = aadc.root_scalar(lambda v: bs_call(spot, v) - price, x0=0.2, xtol=1e-12)

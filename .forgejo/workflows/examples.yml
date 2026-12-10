@@ -1,4 +1,4 @@
-# Run every example and the CPU notebooks on the released aadc from PyPI (aadc 2.38.0 itself: see the venv step).
+# Run every example and the CPU notebooks on the released aadc from public PyPI.
 #
 # Triggers: pushes to branches of this repository (only people with write access can push), a nightly run, and
 # manual dispatch. Deliberately NOT pull_request: the repository is public and the runner is a shared CI machine,
@@ -28,7 +28,7 @@ jobs:
           git checkout -q FETCH_HEAD
           git log -1 --format='%H %s'
 
-      - name: Python ${{ matrix.python }} venv with aadc 2.38.0
+      - name: Python ${{ matrix.python }} venv with aadc from PyPI
         run: |
           set -eu
           PY=$(command -v python${{ matrix.python }} || true)
@@ -38,11 +38,6 @@ jobs:
           fi
           rm -rf venv && "$PY" -m venv venv
           venv/bin/pip install -q --upgrade pip
-          # Until aadc 2.38.0 is on PyPI: take that one wheel (no dependencies) from this server's own package index.
-          # Remove these two comments and the next three lines once aadc 2.38.0 is on PyPI.
-          SERVER="${{ github.server_url }}"
-          venv/bin/pip install -q --no-deps --index-url "$SERVER/api/packages/${{ github.repository_owner }}/pypi/simple/" \
-            --trusted-host "$(printf '%s' "$SERVER" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')" "aadc==2.38.0"
           # Public PyPI: what a user gets (README stage 1: aadc alone).
           venv/bin/pip install -q --index-url https://pypi.org/simple -r src/requirements.txt
           venv/bin/python -c "import sys, aadc, numpy; print(sys.version.split()[0], 'aadc', aadc.__version__, 'numpy', numpy.__version__)"

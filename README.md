@@ -10,7 +10,7 @@ Carlo loop once and can replay it on an NVIDIA, AMD or Apple GPU. Solvers, splin
 inside a recording too.
 
 Every example checks its own results, for instance against a closed form, SciPy, QuantLib or finite differences, and
-prints `yes` for each check that passes. The [AADC documentation](https://matlogica.com/docs/2.37.1/python/index.html)
+prints `yes` for each check that passes. The [AADC documentation](https://matlogica.com/docs/2.39.0/python/index.html)
 explains each topic; the examples follow the order of its Python book.
 
 ## Install
@@ -20,12 +20,12 @@ pip install -U aadc
 pip install -U aadc aadc-quantlib "QuantLib==1.38"   # optional: the AADC-enabled QuantLib
 ```
 
-The examples need `aadc` 2.38.0 or later. Wheels exist for CPython 3.10–3.14 on Linux (x86-64, AArch64), macOS (Apple
+The examples need `aadc` 2.39.0 or later. Wheels exist for CPython 3.10–3.14 on Linux (x86-64, AArch64), macOS (Apple
 silicon) and Windows (x86-64), with NumPy 2. Install and upgrade `aadc` and `aadc-quantlib` together; the QuantLib
 examples compare against the standard `QuantLib` 1.38. Without a licence file `aadc` runs as the Community Edition:
 free for non-commercial and academic use, with an internal commercial evaluation for 60 days from first use. It prints
-one line saying so at the first recording ([Installation](https://matlogica.com/docs/2.37.1/python/install.html),
-[Licensing](https://matlogica.com/docs/2.37.1/python/licensing.html)). `aadc` 2.x has a different API from 1.x.
+one line saying so at the first recording ([Installation](https://matlogica.com/docs/2.39.0/python/install.html),
+[Licensing](https://matlogica.com/docs/2.39.0/python/licensing.html)). `aadc` 2.x has a different API from 1.x.
 
 ## A first example
 
@@ -72,35 +72,35 @@ df/dy = [ -0.4555297   -1.66005846  -4.5372356  -11.02317638]
 df/dz = [ 1.8221188   3.32011692  6.04964746 11.02317638]
 ```
 
-[Quick Start](https://matlogica.com/docs/2.37.1/python/quickstart.html) walks through the same steps.
+[Quick Start](https://matlogica.com/docs/2.39.0/python/quickstart.html) walks through the same steps.
 
 ## The examples
 
 | example | what it shows | chapter |
 |---|---|---|
-| `examples/licence_status.py` | what `aadc.license_status()` reports | [Licensing](https://matlogica.com/docs/2.37.1/python/licensing.html) |
-| `examples/idouble_marking.py` | the four ways to mark an `idouble`, and what each lets you set or differentiate at replay | [idouble](https://matlogica.com/docs/2.37.1/python/idouble.html) |
-| `examples/ibool_iif.py`, `examples/iint_lookup.py` | conditions (`aadc.iif`) and indices (`iint`) decided again at every replay | [ibool](https://matlogica.com/docs/2.37.1/python/ibool.html), [iint](https://matlogica.com/docs/2.37.1/python/iint.html) |
-| `examples/03_arrays.py` | NumPy on active arrays: a whole gradient from one reverse pass | [Active arrays and NumPy](https://matlogica.com/docs/2.37.1/python/arrays.html) |
-| `examples/02_branching.py` | a plain `if` freezes the branch taken while recording; `aadc.iif` decides at every replay | [Branches](https://matlogica.com/docs/2.37.1/python/branches.html) |
-| `examples/functions_lifecycle.py` | record, inspect, compile and replay a kernel | [Functions](https://matlogica.com/docs/2.37.1/python/functions.html) |
-| `examples/workspace_seeds.py` | values in, values out, and one seeded reverse pass per output | [Workspace](https://matlogica.com/docs/2.37.1/python/workspace.html) |
-| `examples/evaluate_batch.py` | `aadc.evaluate`: values and derivatives for many scenarios in one call | [Batched evaluation](https://matlogica.com/docs/2.37.1/python/evaluate.html) |
-| `examples/04_batch_and_compile.py` | 20,000 option prices and their deltas from one batched replay on compiled code, timed against plain Python | [Batched evaluation](https://matlogica.com/docs/2.37.1/python/evaluate.html) |
-| `examples/validation_assert.py` | `aadc.aadc_assert`: a check recorded with the calculation and evaluated at every replay | [Validation](https://matlogica.com/docs/2.37.1/python/validation.html) |
-| `examples/tutorial_black_scholes.py` | Black–Scholes price and Greeks, against finite differences | [Tutorial: Black-Scholes](https://matlogica.com/docs/2.37.1/python/tutorial-black-scholes.html) |
-| `examples/root_scalar_implied_vol.py` | `aadc.root_scalar`: an implied volatility solved again at every replay, with its derivatives | [Solvers](https://matlogica.com/docs/2.37.1/python/solvers.html) |
-| `examples/optimize_least_squares.py` | `aadc.optimize.least_squares`: a fit solved again at every replay, with d(parameters)/d(data), against SciPy | [Solvers](https://matlogica.com/docs/2.37.1/python/solvers.html) |
-| `examples/solver_lane_failure.py` | a solver that cannot solve one scenario: that scenario reads NaN, the others are exact | [Solvers](https://matlogica.com/docs/2.37.1/python/solvers.html) |
-| `examples/fj_2x2.py` | `aadc.ForwardJacobian`: f and its sparse Jacobian from one forward replay | [Forward Jacobian](https://matlogica.com/docs/2.37.1/python/forward-jacobian.html) |
-| `examples/loop_map_samples.py` | `aadc.loop_map`: a loop body recorded once and replayed for every sample | [Loop blocks](https://matlogica.com/docs/2.37.1/python/loop-blocks.html) |
-| `examples/loop_calibrated_mc.py` | a calibration feeding a Monte Carlo loop, with derivatives through both | [Loop blocks](https://matlogica.com/docs/2.37.1/python/loop-blocks.html) |
-| `examples/loop_engines.py` | the loop engines of `compile(loop_engines=...)`, GPU engines included, against the CPU loop | [Loop blocks](https://matlogica.com/docs/2.37.1/python/loop-blocks.html) |
-| `examples/splines_interpolate.py` | `aadc.scipy.interpolate.CubicSpline` and `interp1d`: derivatives to every node and to the query point | [Interpolation](https://matlogica.com/docs/2.37.1/python/interpolation.html) |
-| `examples/05_tracing.py` | source tracing: the file, line and function behind each recorded operation | [Source tracing](https://matlogica.com/docs/2.37.1/common/tracing.html) |
-| `examples/compile_backends.py` | every compiled backend gives the numbers of the uncompiled kernel | [Compilation Backends](https://matlogica.com/docs/2.37.1/python/compilation.html) |
-| `examples/threads_kernel.py` | one kernel replayed from several threads, one workspace per thread | [Multi-threading](https://matlogica.com/docs/2.37.1/python/multithreading.html) |
-| `examples/quantlib/ois_swap_risk.py` | an OIS swap portfolio: every curve delta from one reverse pass, then 10,000 curve scenarios (portfolio in `examples/quantlib/_portfolio.py`) | [QuantLib](https://matlogica.com/docs/2.37.1/python/quantlib.html) |
+| `examples/licence_status.py` | what `aadc.license_status()` reports | [Licensing](https://matlogica.com/docs/2.39.0/python/licensing.html) |
+| `examples/idouble_marking.py` | the four ways to mark an `idouble`, and what each lets you set or differentiate at replay | [idouble](https://matlogica.com/docs/2.39.0/python/idouble.html) |
+| `examples/ibool_iif.py`, `examples/iint_lookup.py` | conditions (`aadc.iif`) and indices (`iint`) decided again at every replay | [ibool](https://matlogica.com/docs/2.39.0/python/ibool.html), [iint](https://matlogica.com/docs/2.39.0/python/iint.html) |
+| `examples/03_arrays.py` | NumPy on active arrays: a whole gradient from one reverse pass | [Active arrays and NumPy](https://matlogica.com/docs/2.39.0/python/arrays.html) |
+| `examples/02_branching.py` | a plain `if` freezes the branch taken while recording; `aadc.iif` decides at every replay | [Branches](https://matlogica.com/docs/2.39.0/python/branches.html) |
+| `examples/functions_lifecycle.py` | record, inspect, compile and replay a kernel | [Functions](https://matlogica.com/docs/2.39.0/python/functions.html) |
+| `examples/workspace_seeds.py` | values in, values out, and one seeded reverse pass per output | [Workspace](https://matlogica.com/docs/2.39.0/python/workspace.html) |
+| `examples/evaluate_batch.py` | `aadc.evaluate`: values and derivatives for many scenarios in one call | [Batched evaluation](https://matlogica.com/docs/2.39.0/python/evaluate.html) |
+| `examples/04_batch_and_compile.py` | 20,000 option prices and their deltas from one batched replay on compiled code, timed against plain Python | [Batched evaluation](https://matlogica.com/docs/2.39.0/python/evaluate.html) |
+| `examples/validation_assert.py` | `aadc.aadc_assert`: a check recorded with the calculation and evaluated at every replay | [Validation](https://matlogica.com/docs/2.39.0/python/validation.html) |
+| `examples/tutorial_black_scholes.py` | Black–Scholes price and Greeks, against finite differences | [Tutorial: Black-Scholes](https://matlogica.com/docs/2.39.0/python/tutorial-black-scholes.html) |
+| `examples/root_scalar_implied_vol.py` | `aadc.root_scalar`: an implied volatility solved again at every replay, with its derivatives | [Solvers](https://matlogica.com/docs/2.39.0/python/solvers.html) |
+| `examples/optimize_least_squares.py` | `aadc.optimize.least_squares`: a fit solved again at every replay, with d(parameters)/d(data), against SciPy | [Solvers](https://matlogica.com/docs/2.39.0/python/solvers.html) |
+| `examples/solver_lane_failure.py` | a solver that cannot solve one scenario: that scenario reads NaN, the others are exact | [Solvers](https://matlogica.com/docs/2.39.0/python/solvers.html) |
+| `examples/fj_2x2.py` | `aadc.ForwardJacobian`: f and its sparse Jacobian from one forward replay | [Forward Jacobian](https://matlogica.com/docs/2.39.0/python/forward-jacobian.html) |
+| `examples/loop_map_samples.py` | `aadc.loop_map`: a loop body recorded once and replayed for every sample | [Loop blocks](https://matlogica.com/docs/2.39.0/python/loop-blocks.html) |
+| `examples/loop_calibrated_mc.py` | a calibration feeding a Monte Carlo loop, with derivatives through both | [Loop blocks](https://matlogica.com/docs/2.39.0/python/loop-blocks.html) |
+| `examples/loop_engines.py` | the loop engines of `compile(loop_engines=...)`, GPU engines included, against the CPU loop | [Loop blocks](https://matlogica.com/docs/2.39.0/python/loop-blocks.html) |
+| `examples/splines_interpolate.py` | `aadc.scipy.interpolate.CubicSpline` and `interp1d`: derivatives to every node and to the query point | [Interpolation](https://matlogica.com/docs/2.39.0/python/interpolation.html) |
+| `examples/05_tracing.py` | source tracing: the file, line and function behind each recorded operation | [Source tracing](https://matlogica.com/docs/2.39.0/common/tracing.html) |
+| `examples/compile_backends.py` | every compiled backend gives the numbers of the uncompiled kernel | [Compilation Backends](https://matlogica.com/docs/2.39.0/python/compilation.html) |
+| `examples/threads_kernel.py` | one kernel replayed from several threads, one workspace per thread | [Multi-threading](https://matlogica.com/docs/2.39.0/python/multithreading.html) |
+| `examples/quantlib/ois_swap_risk.py` | an OIS swap portfolio: every curve delta from one reverse pass, then 10,000 curve scenarios (portfolio in `examples/quantlib/_portfolio.py`) | [QuantLib](https://matlogica.com/docs/2.39.0/python/quantlib.html) |
 
 ### Solvers
 
@@ -134,7 +134,7 @@ the wheel. Without a matching GPU the loop stays on the CPU, and `compile()` say
 
 [`notebooks/loop-regression/loop_regression_learn.ipynb`](notebooks/loop-regression/loop_regression_learn.ipynb) does
 a least-squares regression inside `loop_reduce`, the regression step of Longstaff–Schwartz, with derivatives through
-the solve. [Using a GPU](https://matlogica.com/docs/2.37.1/python/loop-blocks.html#gpu-setup) in the Loop blocks
+the solve. [Using a GPU](https://matlogica.com/docs/2.39.0/python/loop-blocks.html#gpu-setup) in the Loop blocks
 chapter shows the setup.
 
 ### Interpolation
@@ -167,7 +167,7 @@ standard errors. [`RESULTS.md`](notebooks/ql-irs-gpu/RESULTS.md) has all the mea
 
 The engine behind `aadc` is the AADC C++ SDK. The same kernel, workspace, loop blocks and GPU loop engines are
 available from C++, with the active type `idoubleNG` in place of `double`. Its manual is the [C++
-book](https://matlogica.com/docs/2.37.1/cpp/index.html).
+book](https://matlogica.com/docs/2.39.0/cpp/index.html).
 
 ## Run everything
 
