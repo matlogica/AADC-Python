@@ -1,7 +1,8 @@
 """What aadc.license_status() reports.
 
-Without a licence file aadc runs as the Community Edition (non-commercial and
-academic use): every feature works, a few backends fall back to the
+Without a licence file aadc runs as the Community Edition (free for
+non-commercial and academic use, with an internal commercial evaluation for 60
+days from first use): every feature works, a few backends fall back to the
 interpreter with identical results, and a one-line notice is printed at the
 first recording. A licence file, if you have one, is found through the
 environment variable AADC_NG_LICENSE or in the default locations listed in the

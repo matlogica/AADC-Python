@@ -46,37 +46,15 @@ whichever loop engines this machine has:
 `compile()` keeps that loop on the CPU, says why, and issues a `LoopEngineFallbackWarning`. The notebook therefore runs
 on any machine. Without a GPU it shows the CPU results and lists why each GPU engine was not used.
 
-**You need:** `pip install -U aadc aadc-quantlib` and `pip install QuantLib==1.38 pandas matplotlib`. In
-`aadc-quantlib` every QuantLib `Real` is an `aadc.idouble`. The standard `QuantLib` wheel (plain doubles) is the
-reference. **On Linux with an AMD GPU**, start Jupyter with `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in
+**You need:** `aadc` 2.38.0 or later, `pip install -U aadc aadc-quantlib` and `pip install QuantLib==1.38 pandas
+matplotlib`. In `aadc-quantlib` every QuantLib `Real` is an `aadc.idouble`. The standard `QuantLib` wheel (plain
+doubles) is the reference. **On Linux with an AMD GPU**, start Jupyter with `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in
 the environment, so that the HIP runtime can still be loaded after `import aadc`; the other engines do not need it.
-
-**With aadc 2.37.1 on an x86 CPU with AVX-512**, the first code cell below keeps NumPy off its AVX-512 code paths,
-which this version needs while recording (see `README.md`). Run it first, before anything imports NumPy.
 
 Measured results on NVIDIA, Apple and AMD GPUs are in `RESULTS.md`, next to this notebook.
 """)
 
 md("## 1. Set-up")
-
-code(r"""
-# Run this cell first, before anything imports NumPy.
-# aadc 2.37.1 on an x86 CPU with AVX-512: NumPy's AVX-512 code can change the last bit of a value computed while
-# recording, and aadc's check that the loop body depends on its sample alone then stops the recording. Keeping
-# NumPy off its AVX-512 code paths avoids that, and does not touch the replayed kernel, which does not use NumPy.
-# NumPy 2.2 names those paths AVX512F ... AVX512_SPR, newer NumPy groups them as X86_V4; each skips unknown names.
-import os, platform, re, sys
-from importlib.metadata import version
-
-_aadc = tuple(int(x) for x in re.findall(r"\d+", version("aadc"))[:3])
-if _aadc < (2, 37, 2) and platform.machine().lower() in ("x86_64", "amd64"):
-    os.environ.setdefault("NPY_DISABLE_CPU_FEATURES",
-                          "AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR X86_V4")
-    if "numpy" in sys.modules:
-        print("note: NumPy was imported before this cell, so the setting above has no effect.\n"
-              "      Restart the kernel and run this cell first.")
-print("aadc", version("aadc"), "| NPY_DISABLE_CPU_FEATURES =", os.environ.get("NPY_DISABLE_CPU_FEATURES", "(not set)"))
-""")
 
 code(r"""
 import gc

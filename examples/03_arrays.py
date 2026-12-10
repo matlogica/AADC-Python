@@ -30,7 +30,6 @@ print(f"portfolio value = {ws.val(a_value):.4f}")
 print(f"concentration   = {ws.val(a_conc):.4f}")
 
 # ONE reverse pass gives d(value)/d(every weight) and d(value)/d(every price).
-ws.reset_diff()
 ws.set_diff(a_value, 1.0)
 ws.reverse()
 d_value_dw = [ws.diff(h) for h in aw]
@@ -38,14 +37,15 @@ d_value_dp = [ws.diff(h) for h in ap]
 print("d(value)/d(w) =", [round(g, 4) for g in d_value_dw], " (== prices)")
 print("d(value)/d(p) =", [round(g, 4) for g in d_value_dp], " (== weights)")
 
-# A different output needs its own seed -- and reset_diff() in between, because
-# adjoints accumulate.
-ws.reset_diff()
+# A different output gets its own seed and its own reverse pass.
+# Concentration does not depend on the prices.
 ws.set_diff(a_conc, 1.0)
 ws.reverse()
 print("d(conc)/d(w)  =", [round(ws.diff(h), 4) for h in aw], " (== 2w)")
+print("d(conc)/d(p)  =", [round(ws.diff(h), 4) for h in ap], " (== 0)")
 ok = (abs(ws.val(a_value) - weights0 @ prices0) < 1e-12 and abs(ws.val(a_conc) - weights0 @ weights0) < 1e-15
       and np.allclose([ws.diff(h) for h in aw], 2 * weights0, rtol=0, atol=1e-15)
+      and all(ws.diff(h) == 0.0 for h in ap)
       and np.allclose(d_value_dw, prices0, rtol=0, atol=1e-12)
       and np.allclose(d_value_dp, weights0, rtol=0, atol=1e-15))
 print("values and both gradients match the closed form:", "yes" if ok else "NO")

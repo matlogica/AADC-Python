@@ -32,7 +32,6 @@ def replay(f, a_spot, a_payoff, spot):
     ws = f.create_workspace()
     ws.set_val(a_spot, spot)
     ws.forward()
-    ws.reset_diff()
     ws.set_diff(a_payoff, 1.0)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

@@ -13,10 +13,10 @@ sparsity pattern is known before any replay.
 | 5 | `fj_05_newton_ode_learn.ipynb`: an implicit-Euler Newton step on a stiff ODE (right-hand side in `_cvs_rhs.py`) |
 
 Every notebook opens with a version check. It prints the `aadc` version and fails with a clear message if
-`ForwardJacobian` is missing. The stored outputs come from a headless run on aadc 2.37.1 from PyPI.
+`ForwardJacobian` is missing. The stored outputs come from a headless run on aadc 2.38.0.
 
 ```sh
-pip install "aadc>=2.37.1,<3" scipy jupyterlab
+pip install "aadc>=2.38.0,<3" scipy jupyterlab
 jupyter lab fj_01_first_kernel_learn.ipynb
 ```
 

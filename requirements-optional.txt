@@ -4,6 +4,6 @@ aadc-quantlib
 QuantLib==1.38
 pandas
 matplotlib
-nbconvert
+nbconvert>=7
 ipykernel
 pytest

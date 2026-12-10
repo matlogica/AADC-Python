@@ -77,21 +77,6 @@ the NVIDIA engines that ran.
 
 ## aadc 2.37.1 on CPUs with AVX-512
 
-With aadc 2.37.1 on a CPU with AVX-512, the recording can stop with
-`the loop body is not a function of its sample alone: evaluating sample 0 a second time gave X instead of X`.
-While recording, aadc evaluates the loop body for sample 0 twice and, in 2.37.1, requires the two results to be
-bit-identical. With NumPy's AVX-512 code paths enabled the two differ in the last bit; with them disabled the check
-passes. This was seen on some CPUs with AVX-512: the AMD machine above and an Intel Xeon without a GPU. From aadc
-2.37.2, which is not on PyPI yet, that check accepts rounding differences (relative 1e-12).
-
-With 2.37.1, NumPy must stay off its AVX-512 code paths while recording. The notebook's first code cell sets this on
-x86 when it is not already set, before NumPy is imported. Outside the notebook, export it before starting Python:
-
-```sh
-export NPY_DISABLE_CPU_FEATURES="AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR X86_V4"
-```
-
-It does not affect the replayed kernel, which does not use NumPy. NumPy names its AVX-512 code paths differently from
-version to version (NumPy 2.2, the last release for Python 3.10, uses `AVX512F` … `AVX512_SPR`; newer releases group
-them as `X86_V4`), so the list names both; a version skips the names it does not know. The AMD run above set this
-variable.
+These runs used aadc 2.37.1. On some CPUs with AVX-512 that version needed NumPy kept off its AVX-512 code paths while
+the loop was recorded (`NPY_DISABLE_CPU_FEATURES`), and the AMD run above set it. It does not affect the replayed
+kernel. From aadc 2.38.0 it is not needed.

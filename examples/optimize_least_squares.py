@@ -24,7 +24,7 @@ def record_fit(x_data, y_data, x0=(1.0, 1.0, 0.0)):
     """Record a fit of `model` to y_data; the data points are the kernel's inputs."""
     with aadc.record_kernel() as kernel:
         # One idouble per data point, taken out BEFORE the solve; the residual function reads these elements.
-        # In aadc 2.37.1 and 2.37.2 an element of an active aadc.array indexed INSIDE the residual function is
+        # Up to aadc 2.38.0 an element of an active aadc.array indexed INSIDE the residual function is
         # recorded as a constant: the replay would not re-fit, its derivative would be 0, and no warning is given.
         ys = [aadc.idouble(v) for v in y_data]
         y_args = [y.mark_as_input() for y in ys]

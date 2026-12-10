@@ -23,12 +23,10 @@ plain QuantLib and against bump-and-revalue.
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install -U aadc aadc-quantlib
+pip install -U aadc aadc-quantlib          # aadc 2.38.0 or later
 pip install "QuantLib==1.38" pandas matplotlib jupyterlab
 # Linux with an AMD GPU only: let the HIP runtime load after aadc
 export GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384
-# aadc 2.37.1 on an x86-64 CPU with AVX-512 only (see below)
-export NPY_DISABLE_CPU_FEATURES="AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR X86_V4"
 jupyter lab aadc_ql_irs_gpu.ipynb
 ```
 
@@ -45,12 +43,6 @@ Which GPUs work:
   exist) with the ROCm HIP runtime, on a GPU architecture aadc emits code for. Start Jupyter with
   `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in its environment, or the engine may not load the HIP
   runtime and stays on the CPU (`libamdhip64 not found`). The other engines do not need it.
-
-**aadc 2.37.1 on a CPU with AVX-512**: on some CPUs with AVX-512 the recording can stop with "the loop body is not a
-function of its sample alone" unless NumPy stays off its AVX-512 code paths while the notebook records. Export the
-variable shown above before starting Python or Jupyter. The notebook's first code cell also sets it on x86-64 when it
-is not already set, so run that cell first. The list names the AVX-512 code paths of NumPy 2.2 and of newer releases.
-From aadc 2.37.2, which is not on PyPI yet, the variable is not needed. The end of `RESULTS.md` explains why.
 
 To reproduce the full-size runs in `RESULTS.md`, set `N = 49_152`, `N_SWAPS = 300`, `HORIZON_YEARS = 10` in the
 parameters cell.

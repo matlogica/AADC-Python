@@ -1,155 +1,187 @@
 # AADC-Python
 
-Runnable examples and notebooks for the `aadc` Python package, **AADC 2.x**. `aadc` records a calculation written in
-ordinary Python/NumPy once, then replays it as compiled code with all derivatives (automatic adjoint
-differentiation), on many scenarios, on the CPU or on a GPU.
+Examples and notebooks for `aadc`, the Python package of AADC 2.x.
 
-## Ordinary C++ on the GPU, with adjoint Greeks, and no GPU code
+You write a calculation in ordinary Python and NumPy and run it once with AADC's active types. AADC records it into a
+**kernel**: a recorded program that AADC compiles to machine code and replays at new inputs. Each replay returns the
+values and, from one reverse pass, the exact derivatives of an output with respect to every input. A kernel replays
+several scenarios at a time on the CPU's vector units, and across threads. A loop block records the body of a Monte
+Carlo loop once and can replay it on an NVIDIA, AMD or Apple GPU. Solvers, splines and the AADC-enabled QuantLib work
+inside a recording too.
 
-Ordinary C++ library code that computes with AADC's active number type is **recorded once** and then **replayed on
-NVIDIA, Apple and AMD GPUs**, and on the CPU, with **adjoint Greeks** from one reverse pass. The user writes no CUDA,
-Metal or HIP code. From Python the C++ library is QuantLib: the **AADC-enabled QuantLib (the `aadc-quantlib`
-wheel)**, which is QuantLib 1.38 with its sources adapted to AADC's active number type. You call QuantLib's own
-Python API. In C++, any code written on the active type is recorded the same way.
-
-```sh
-pip install -U aadc aadc-quantlib
-```
-
-[`notebooks/ql-irs-gpu/`](notebooks/ql-irs-gpu/) records QuantLib's yield curves, swaps and discounting engine once,
-inside an `aadc.loop_reduce` over Monte Carlo paths. It then replays that one recording on whichever GPU or CPU loop
-engines the machine has. On NVIDIA this QuantLib kernel needs the `sass` engines, that is a GPU of compute capability
-12.0 (Blackwell): its PTX is larger than the 1 MiB that the `ptx` engines accept, so on other NVIDIA GPUs (for example
-A100, H100, RTX 40 series) it stays on the CPU, and `compile()` says why. Smaller loop bodies run on any NVIDIA GPU
-through `ptx`. [`RESULTS.md`](notebooks/ql-irs-gpu/RESULTS.md) has the measurements for 300 swaps × 49,152
-paths × 21 dates, one valuation plus 18 Greeks (forward and reverse pass):
-
-| GPU (engine, single precision, f32) | GPU | same machine's CPU, `jit`, 1 thread (f64) | same machine's CPU, `jit`, thread pool (f64) |
-|---|---|---|---|
-| NVIDIA RTX PRO 5000 Blackwell (`sass-fast`) | 3.38 ms | 770 ms | 32.7 ms (64 threads) |
-| Apple M5 Max (`metal`) | 10.94 ms | 536 ms | 46.8 ms (18 threads) |
-| AMD integrated GPU, 2 compute units (`amdgpu-fast`) | 290 ms | 369 ms | 30.7 ms (32 threads) |
-
-Each row comes from a **single session on a shared machine**, so read the times as upper bounds. The GPU computes in
-single precision (f32) and the CPU columns in double (f64). `RESULTS.md` also has the like-for-like single-precision
-CPU figures. The thread-pool column is the engine's own loop thread pool, which splits one loop's paths across
-threads; the 2.37.1 wheel has no Python call that sets it, so it was measured through the C interface and the
-notebook does not show it. On every machine the GPU results agree with the CPU double-precision replay within 0.0002
-Monte Carlo standard errors, and the adjoint Greeks agree with bump-and-revalue. The AMD row shows portability, not
-speed: there the CPU thread pool is about ten times faster than the small integrated GPU.
+Every example checks its own results, for instance against a closed form, SciPy, QuantLib or finite differences, and
+prints `yes` for each check that passes. The [AADC documentation](https://matlogica.com/docs/2.37.1/python/index.html)
+explains each topic; the examples follow the order of its Python book.
 
 ## Install
 
 ```sh
-pip install "aadc>=2.37.1,<3"           # aadc alone
-pip install -U aadc aadc-quantlib       # with the AADC-enabled QuantLib (installs aadc too)
+pip install -U aadc
+pip install -U aadc aadc-quantlib "QuantLib==1.38"   # optional: the AADC-enabled QuantLib
 ```
 
-Install and upgrade `aadc` and `aadc-quantlib` together, from the same package index. Wheels exist for CPython
-3.10–3.14 on Linux (x86-64, AArch64), macOS (Apple silicon) and Windows (x86-64). They need NumPy 2.0 or newer.
+The examples need `aadc` 2.38.0 or later. Wheels exist for CPython 3.10–3.14 on Linux (x86-64, AArch64), macOS (Apple
+silicon) and Windows (x86-64), with NumPy 2. Install and upgrade `aadc` and `aadc-quantlib` together; the QuantLib
+examples compare against the standard `QuantLib` 1.38. Without a licence file `aadc` runs as the Community Edition:
+free for non-commercial and academic use, with an internal commercial evaluation for 60 days from first use. It prints
+one line saying so at the first recording ([Installation](https://matlogica.com/docs/2.37.1/python/install.html),
+[Licensing](https://matlogica.com/docs/2.37.1/python/licensing.html)). `aadc` 2.x has a different API from 1.x.
 
-`aadc` 2.x is a new engine with a different API from the 1.x line; 1.x code does not run unchanged.
+## A first example
 
-Without a licence file `aadc` runs as the **Community Edition** (non-commercial and academic use): it prints one
-notice line at the first recording, and `examples/licence_status.py` shows what it reports. The release notes ship
-inside the package:
+[`examples/01_first_derivative.py`](examples/01_first_derivative.py) records `y = x*x + 3` once, then replays it at
+three new inputs:
 
-```sh
-python -c "import aadc, pathlib; print(pathlib.Path(aadc.__file__).with_name('release_notes.md'))"
+```python
+import aadc
+
+f = aadc.Functions()
+f.start_recording()
+x = aadc.idouble(2.0)
+ax = x.mark_as_input()
+y = x * x + 3.0
+ay = y.mark_as_output()
+f.stop_recording()
+
+ws = f.create_workspace()
+for value in (5.0, 6.0, 7.0):
+    ws.set_val(ax, value)
+    ws.forward()
+    ws.set_diff(ay, 1.0)
+    ws.reverse()
+    print(f"x = {value:>4}   y = {ws.val(ay):>6}   dy/dx = {ws.diff(ax):>5}")
 ```
+
+```
+[aadc] Community Edition -- free for non-commercial and academic use; internal commercial evaluation permitted through <date> (60 days from first use). For a commercial licence or advanced features contact info@matlogica.com
+x =  5.0   y =   28.0   dy/dx =  10.0
+x =  6.0   y =   39.0   dy/dx =  12.0
+x =  7.0   y =   52.0   dy/dx =  14.0
+```
+
+The first line is the Community Edition notice, with the date your evaluation period ends.
+
+The quick start takes the same steps on a NumPy expression and ends with four scenarios in one call on compiled code
+(`examples/qs_record.py`, `examples/qs_replay.py`, `examples/qs_batch.py`):
+
+```
+compiled: 1 forward and 1 reverse kernel(s) on backend 'jit'
+f     = [ 1.8221188   3.32011692  6.04964746 11.02317638]
+df/dx = [0.9110594  1.66005846 3.02482373 5.51158819]
+df/dy = [ -0.4555297   -1.66005846  -4.5372356  -11.02317638]
+df/dz = [ 1.8221188   3.32011692  6.04964746 11.02317638]
+```
+
+[Quick Start](https://matlogica.com/docs/2.37.1/python/quickstart.html) walks through the same steps.
+
+## The examples
+
+| example | what it shows | chapter |
+|---|---|---|
+| `examples/licence_status.py` | what `aadc.license_status()` reports | [Licensing](https://matlogica.com/docs/2.37.1/python/licensing.html) |
+| `examples/idouble_marking.py` | the four ways to mark an `idouble`, and what each lets you set or differentiate at replay | [idouble](https://matlogica.com/docs/2.37.1/python/idouble.html) |
+| `examples/ibool_iif.py`, `examples/iint_lookup.py` | conditions (`aadc.iif`) and indices (`iint`) decided again at every replay | [ibool](https://matlogica.com/docs/2.37.1/python/ibool.html), [iint](https://matlogica.com/docs/2.37.1/python/iint.html) |
+| `examples/03_arrays.py` | NumPy on active arrays: a whole gradient from one reverse pass | [Active arrays and NumPy](https://matlogica.com/docs/2.37.1/python/arrays.html) |
+| `examples/02_branching.py` | a plain `if` freezes the branch taken while recording; `aadc.iif` decides at every replay | [Branches](https://matlogica.com/docs/2.37.1/python/branches.html) |
+| `examples/functions_lifecycle.py` | record, inspect, compile and replay a kernel | [Functions](https://matlogica.com/docs/2.37.1/python/functions.html) |
+| `examples/workspace_seeds.py` | values in, values out, and one seeded reverse pass per output | [Workspace](https://matlogica.com/docs/2.37.1/python/workspace.html) |
+| `examples/evaluate_batch.py` | `aadc.evaluate`: values and derivatives for many scenarios in one call | [Batched evaluation](https://matlogica.com/docs/2.37.1/python/evaluate.html) |
+| `examples/04_batch_and_compile.py` | 20,000 option prices and their deltas from one batched replay on compiled code, timed against plain Python | [Batched evaluation](https://matlogica.com/docs/2.37.1/python/evaluate.html) |
+| `examples/validation_assert.py` | `aadc.aadc_assert`: a check recorded with the calculation and evaluated at every replay | [Validation](https://matlogica.com/docs/2.37.1/python/validation.html) |
+| `examples/tutorial_black_scholes.py` | Black–Scholes price and Greeks, against finite differences | [Tutorial: Black-Scholes](https://matlogica.com/docs/2.37.1/python/tutorial-black-scholes.html) |
+| `examples/root_scalar_implied_vol.py` | `aadc.root_scalar`: an implied volatility solved again at every replay, with its derivatives | [Solvers](https://matlogica.com/docs/2.37.1/python/solvers.html) |
+| `examples/optimize_least_squares.py` | `aadc.optimize.least_squares`: a fit solved again at every replay, with d(parameters)/d(data), against SciPy | [Solvers](https://matlogica.com/docs/2.37.1/python/solvers.html) |
+| `examples/solver_lane_failure.py` | a solver that cannot solve one scenario: that scenario reads NaN, the others are exact | [Solvers](https://matlogica.com/docs/2.37.1/python/solvers.html) |
+| `examples/fj_2x2.py` | `aadc.ForwardJacobian`: f and its sparse Jacobian from one forward replay | [Forward Jacobian](https://matlogica.com/docs/2.37.1/python/forward-jacobian.html) |
+| `examples/loop_map_samples.py` | `aadc.loop_map`: a loop body recorded once and replayed for every sample | [Loop blocks](https://matlogica.com/docs/2.37.1/python/loop-blocks.html) |
+| `examples/loop_calibrated_mc.py` | a calibration feeding a Monte Carlo loop, with derivatives through both | [Loop blocks](https://matlogica.com/docs/2.37.1/python/loop-blocks.html) |
+| `examples/loop_engines.py` | the loop engines of `compile(loop_engines=...)`, GPU engines included, against the CPU loop | [Loop blocks](https://matlogica.com/docs/2.37.1/python/loop-blocks.html) |
+| `examples/splines_interpolate.py` | `aadc.scipy.interpolate.CubicSpline` and `interp1d`: derivatives to every node and to the query point | [Interpolation](https://matlogica.com/docs/2.37.1/python/interpolation.html) |
+| `examples/05_tracing.py` | source tracing: the file, line and function behind each recorded operation | [Source tracing](https://matlogica.com/docs/2.37.1/common/tracing.html) |
+| `examples/compile_backends.py` | every compiled backend gives the numbers of the uncompiled kernel | [Compilation Backends](https://matlogica.com/docs/2.37.1/python/compilation.html) |
+| `examples/threads_kernel.py` | one kernel replayed from several threads, one workspace per thread | [Multi-threading](https://matlogica.com/docs/2.37.1/python/multithreading.html) |
+| `examples/quantlib/ois_swap_risk.py` | an OIS swap portfolio: every curve delta from one reverse pass, then 10,000 curve scenarios (portfolio in `examples/quantlib/_portfolio.py`) | [QuantLib](https://matlogica.com/docs/2.37.1/python/quantlib.html) |
+
+### Solvers
+
+`aadc.root_scalar` and `aadc.optimize.least_squares` are recorded once and solve again at every replay. The reverse
+pass gives the derivatives of the solution by the implicit function theorem. From `root_scalar_implied_vol.py`:
+
+```
+spot 100.0  price  10.0:  implied vol 0.2277230316  (re-priced 10.0000000000)   d vol/d price 0.02558132 vs 1/vega 0.02558132   d vol/d spot -0.01483511 vs -delta/vega -0.01483511
+spot 105.0  price  12.0:  implied vol 0.1987422269  (re-priced 12.0000000000)   d vol/d price 0.02636317 vs 1/vega 0.02636317   d vol/d spot -0.01771659 vs -delta/vega -0.01771659
+```
+
+### Forward Jacobian
+
+`aadc.ForwardJacobian` turns a recording into a kernel that returns f and its exact sparse Jacobian from one forward
+replay. The notebooks in [`notebooks/forward-jacobian/`](notebooks/forward-jacobian/) build it up in five steps:
+
+| notebook | what it shows |
+|---|---|
+| `fj_01_first_kernel_learn.ipynb` | a 2×2 function: the sparsity pattern, one replay, the closed form |
+| `fj_02_handles_and_parameters_learn.ipynb` | seeds and parameters; the Jacobian as a SciPy CSR matrix |
+| `fj_03_branches_learn.ipynb` | `iif`, `max` and `abs` choose at replay |
+| `fj_04_sparsity_and_cost_learn.ipynb` | an arrow-head Jacobian at n = 200 and 800, timed against finite differences and reverse mode |
+| `fj_05_newton_ode_learn.ipynb` | an implicit-Euler Newton step on a stiff ODE (right-hand side in `_cvs_rhs.py`) |
+
+### Loop blocks
+
+`aadc.loop_reduce` and `aadc.loop_map` record the body of a loop once and replay it for every sample, forward and
+reverse, so the recording does not grow with the number of paths. A `loop_reduce` body can then run on a GPU with
+`kernel.compile(loop_engines=...)`: `sass` and `ptx` on NVIDIA, `amdgpu` on AMD, `metal` on Apple. The engines are in
+the wheel. Without a matching GPU the loop stays on the CPU, and `compile()` says why.
+
+[`notebooks/loop-regression/loop_regression_learn.ipynb`](notebooks/loop-regression/loop_regression_learn.ipynb) does
+a least-squares regression inside `loop_reduce`, the regression step of Longstaff–Schwartz, with derivatives through
+the solve. [Using a GPU](https://matlogica.com/docs/2.37.1/python/loop-blocks.html#gpu-setup) in the Loop blocks
+chapter shows the setup.
+
+### Interpolation
+
+`aadc.scipy.interpolate` has SciPy's `CubicSpline` and `interp1d` for active values. The values match SciPy, and the
+derivatives to every node and to the query point match finite differences.
+
+### QuantLib
+
+The AADC-enabled QuantLib, `aadc-quantlib`, is QuantLib 1.38 with its sources adapted to AADC's active number type.
+You call QuantLib's own Python API. `examples/quantlib/ois_swap_risk.py` prices a swap portfolio, gets all 13 curve
+deltas from one reverse pass, and replays the recorded QuantLib code on 10,000 curve scenarios. One run printed:
+
+```
+portfolio NPV: aadc -38,216.6955   plain QuantLib -38,216.6955
+every delta matches plain-QuantLib bumps (1e-6 of the total absolute delta): yes
+10,000 scenarios, value + 13 sensitivities each, 1 thread: 9 ms (0.9 us per scenario)
+```
+
+[`notebooks/ql-irs-gpu/aadc_ql_irs_gpu.ipynb`](notebooks/ql-irs-gpu/aadc_ql_irs_gpu.ipynb) records QuantLib inside a
+`loop_reduce` over Hull–White paths and replays it on the GPU. For 300 swaps on 49,152 paths × 21 dates, one valuation
+of the exposure profile plus 18 adjoint Greeks took 3.38 ms on an NVIDIA RTX PRO 5000 Blackwell (`sass-fast`) and
+10.94 ms on an Apple M5 Max GPU (`metal`), in single precision, in single runs on shared machines. On one thread of
+the same machine's CPU the kernel took 770 ms (AMD EPYC 7643) and 536 ms (Apple M5 Max) in double precision; in single
+precision the EPYC took 409 ms. The GPU results agree with the double-precision CPU results within 0.0002 Monte Carlo
+standard errors. [`RESULTS.md`](notebooks/ql-irs-gpu/RESULTS.md) has all the measurements, and the notebook's
+[README](notebooks/ql-irs-gpu/README.md) lists the GPUs each engine supports.
+
+### C++
+
+The engine behind `aadc` is the AADC C++ SDK. The same kernel, workspace, loop blocks and GPU loop engines are
+available from C++, with the active type `idoubleNG` in place of `double`. Its manual is the [C++
+book](https://matlogica.com/docs/2.37.1/cpp/index.html).
 
 ## Run everything
 
 ```sh
-# aadc 2.37.1 on an x86-64 CPU with AVX-512 only (see below):
-export NPY_DISABLE_CPU_FEATURES="AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR X86_V4"
-
 pip install -r requirements.txt           # aadc (brings NumPy and SciPy)
 ./run_all.sh                              # the 27 examples, ~15 s
-pip install -r requirements-optional.txt  # aadc-quantlib, QuantLib 1.38, pandas, matplotlib, nbconvert, pytest
+pip install -r requirements-optional.txt  # aadc-quantlib, QuantLib 1.38, pandas, matplotlib, nbconvert, ipykernel, pytest
 ./run_all.sh                              # now also examples/quantlib/
 ./run_notebooks.sh                        # every notebook, on the CPU, ~40 s
 python -m pytest tests/ -q                # smoke test
 ```
 
-`run_all.sh` fails if an example exits non-zero, if one of its self-checks fails, or if it has none. Every example
-prints at least one self-check line ending in `yes` or `NO`, and a `NO` anywhere fails the run. Without
-`aadc-quantlib` the QuantLib examples are skipped (and the script says so). `run_notebooks.sh` executes copies of the
-notebooks and fails on any error cell.
+`run_all.sh` fails if an example exits with an error or prints a failed check (`NO`). Until
+`requirements-optional.txt` is installed it skips the QuantLib examples and says so. `run_notebooks.sh` runs copies of
+the notebooks and fails on any error cell.
 
-**aadc 2.37.1 on a CPU with AVX-512.** While recording a loop, aadc evaluates the body for sample 0 twice, and in
-2.37.1 the two results must be bit-identical. NumPy's AVX-512 code paths can change the last bit, and on some CPUs
-with AVX-512 the recording of the QuantLib notebook then stops with "the loop body is not a function of its sample
-alone". The `export` line above keeps NumPy off those code paths. It does not affect the replay, which does not use
-NumPy. NumPy 2.2 names those paths `AVX512F` … `AVX512_SPR`, and newer releases group them as `X86_V4`. Each NumPy
-version ignores the names it does not know. The QuantLib notebook's first code cell also sets the variable if it is
-unset, so `jupyter lab` works without it. From aadc 2.37.2, which is not on PyPI yet, the check accepts rounding
-differences and the variable is no longer needed.
-
-**Known limitation in aadc 2.37.1 (and 2.37.2).** Inside the function given to `aadc.root_scalar` or
-`aadc.optimize.least_squares`, do not index an active `aadc.array`. An element taken inside that function (`lambda p:
-model(p) - q[i]`) is recorded as a constant, and so is the same array indexed in a loop body recorded after the solve.
-The replay then does not re-solve, the derivative is 0, and no warning is given. Take the elements out **before** the
-solve instead (`ys = [aadc.idouble(v) for v in quotes]`, or `a = q[0]`), as every example here does.
-
-## Examples
-
-| example | what it shows |
-|---|---|
-| `qs_record.py`, `qs_replay.py`, `qs_batch.py` | quick start: record, replay, batch |
-| `01_first_derivative.py` | the whole library in fifteen lines |
-| `02_branching.py` | a plain `if` freezes the branch; `aadc.iif` does not |
-| `03_arrays.py` | NumPy that differentiates |
-| `04_batch_and_compile.py` | batched replay on compiled code |
-| `05_tracing.py` | source tracing: which code produced each operation |
-| `evaluate_batch.py` | `aadc.evaluate`: values and derivatives for many scenarios |
-| `functions_lifecycle.py` | record, inspect, compile, replay |
-| `idouble_marking.py` | the four ways to mark an `idouble` |
-| `ibool_iif.py`, `iint_lookup.py` | `ibool` / `iif`, `iint` lookups |
-| `solver_lane_failure.py` | a solver that fails on one scenario: that scenario reads NaN, the others are exact |
-| `loop_engines.py` | loop engines, **including the GPU engines** (`ptx`, `sass`, `amdgpu`, `metal`), with CPU fallback |
-| `loop_map_samples.py`, `loop_calibrated_mc.py` | `loop_map`; calibration followed by Monte Carlo |
-| `fj_2x2.py` | forward Jacobian: sparsity pattern, then f and J from one pass |
-| `compile_backends.py` | every backend gives the numbers of the uncompiled kernel |
-| `threads_kernel.py` | one kernel, several threads |
-| `validation_assert.py` | `aadc_assert`, re-checked at every replay |
-| `workspace_seeds.py` | workspace in/out, seeded reverse pass |
-| `tutorial_black_scholes.py` | Black–Scholes price and Greeks vs finite differences |
-| `splines_interpolate.py` | `aadc.scipy.interpolate.CubicSpline` / `interp1d` on a zero curve: derivatives to every node and to the query point, vs SciPy |
-| `optimize_least_squares.py` | `aadc.optimize.least_squares`: a fit re-solved at every replay; d(parameters)/d(data) vs SciPy re-fits |
-| `root_scalar_implied_vol.py` | `aadc.root_scalar`: implied volatility re-solved at every replay; d vol/d price = 1/vega |
-| `licence_status.py` | what `aadc.license_status()` reports |
-| `quantlib/ois_swap_risk.py` | AADC-enabled QuantLib (the `aadc-quantlib` wheel), an OIS swap portfolio: all curve deltas from one reverse pass, vs plain-QuantLib bumps; 10,000 curve scenarios |
-
-## Notebooks
-
-| folder | what | needs |
-|---|---|---|
-| `notebooks/forward-jacobian/` | the forward-Jacobian kernel in five parts | `aadc`, SciPy |
-| `notebooks/loop-regression/` | least-squares regression inside `loop_reduce` (the Longstaff–Schwartz step) | `aadc` |
-| `notebooks/ql-irs-gpu/` | swap-portfolio exposure and Greeks with the AADC-enabled QuantLib: QuantLib recorded once, replayed on GPU and CPU loop engines; measured on NVIDIA, Apple and AMD GPUs in `RESULTS.md` | `aadc`, `aadc-quantlib`, `QuantLib`; a GPU is optional |
-
-## GPU loop engines
-
-A loop recorded with `aadc.loop_reduce` over data or `aadc.philox` samples, with no solver or `aadc.aadc_assert` in
-its body, can be replayed on a GPU with `kernel.compile(loop_engines=...)`. Other loops (`aadc.loop_map`, active
-samples) stay on their CPU loop, and `compile()` says why. The wheel contains every engine, so there is nothing more to install:
-
-| GPU | engines | needs |
-|---|---|---|
-| NVIDIA | `sass`, `sass-fast` | Linux, a GPU of compute capability 12.0 (e.g. RTX PRO Blackwell, GeForce RTX 50 series) and the NVIDIA driver; the machine code is written by aadc |
-| NVIDIA | `ptx`, `ptx-fast` | Linux, any NVIDIA GPU and its driver, which compiles the kernel at the first replay. A loop body whose forward and reverse kernels together exceed 1 MiB of PTX text stays on the CPU loop, and `compile()` says so |
-| AMD | `amdgpu`, `amdgpu-fast`, `amdgpu-asm`, `amdgpu-asm-fast` | Linux with the ROCm HIP runtime and code-object manager, and a GPU architecture aadc emits code for |
-| Apple | `metal`, `metal-fast` | Apple silicon, macOS 15 or later |
-
-The NVIDIA and AMD engines are Linux-only. If the machine has no matching GPU, the loop stays on the CPU:
-`compile()` reports the reason and issues a `LoopEngineFallbackWarning`. Results do not change, apart from
-single-precision rounding on the GPU. **On Linux with an AMD GPU**, start Python (or Jupyter) with
-`GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in the environment, so that the HIP runtime can still be
-loaded after `import aadc`. Without it an AMD engine can stay on the CPU with the reason `libamdhip64 not found`.
-The other engines do not need it.
-
-## The 1.x material
-
-This repository used to hold examples, notebooks, tests and a manual for `aadc` 1.x. Its git history still has
-them; the last 1.x state is commit `ef9e958`.
+The examples for `aadc` 1.x are in this repository's history, up to commit `ef9e958`.

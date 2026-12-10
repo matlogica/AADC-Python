@@ -15,7 +15,6 @@ ok = True
 for value in (5.0, 6.0, 7.0):
     ws.set_val(ax, value)
     ws.forward()
-    ws.reset_diff()
     ws.set_diff(ay, 1.0)
     ws.reverse()
     print(f"x = {value:>4}   y = {ws.val(ay):>6}   dy/dx = {ws.diff(ax):>5}")
