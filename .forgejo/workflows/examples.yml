@@ -26,7 +26,8 @@ jobs:
           rm -rf src && git init -q src && cd src
           git fetch -q --depth 1 "${{ github.server_url }}/${{ github.repository }}.git" "${{ github.sha }}"
           git checkout -q FETCH_HEAD
-          git log -1 --format='%H %s'
+          # --no-pager: on a runner whose job shell has a terminal, git would start a pager and wait for input.
+          git --no-pager log -1 --format='%H %s'
 
       - name: Python ${{ matrix.python }} venv with aadc from PyPI
         run: |

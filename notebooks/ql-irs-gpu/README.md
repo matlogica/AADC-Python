@@ -12,12 +12,14 @@ The user writes no CUDA, Metal or HIP code.
 `aadc_ql_irs_gpu.ipynb` values a portfolio of interest-rate swaps with QuantLib on every path of a Hull–White
 Monte Carlo simulation. It records the QuantLib code once, inside `aadc.loop_reduce`, and replays that one kernel
 on every loop engine the machine has: NVIDIA (`sass`, `ptx`), AMD (`amdgpu`), Apple (`metal`) and the CPU (`jit`).
+On the CPU it runs the kernel on one thread and then on all cores, with `aadc.set_thread_pool_size(n)`; every pool size
+gives the same results to the last bit.
 It shows the exposure profile, the value distribution and 18 Greeks from one reverse pass, and checks them against
 plain QuantLib and against bump-and-revalue.
 
 | file | what |
 |---|---|
-| `aadc_ql_irs_gpu.ipynb` | the notebook; the stored outputs are from a CPU-only run at the default (small) size |
+| `aadc_ql_irs_gpu.ipynb` | the notebook; the stored outputs are from a run at the default (small) size on an NVIDIA RTX PRO 5000 Blackwell GPU |
 | `RESULTS.md` | measured times and agreement on an NVIDIA, an Apple and an AMD GPU, at full size |
 | `results/` | the notebook executed at full size on each of the three GPUs, with all outputs: [NVIDIA RTX PRO 5000](results/nvidia-rtx-pro-5000.ipynb), [Apple M5 Max](results/apple-m5-max.ipynb), [AMD gfx1036](results/amd-gfx1036.ipynb) |
 | `gpu_helpers.py` | GPU/CPU description, timing statistics, and the collector for aadc's "ran on the CPU" notice |
@@ -27,7 +29,7 @@ plain QuantLib and against bump-and-revalue.
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install -U aadc aadc-quantlib          # aadc 2.39.0 or later
+pip install -U aadc aadc-quantlib          # aadc 2.39.1 or later
 pip install "QuantLib==1.38" pandas matplotlib jupyterlab
 # Linux with an AMD GPU only: let the HIP runtime load after aadc
 export GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384

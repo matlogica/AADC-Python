@@ -20,8 +20,9 @@ pip install -U aadc
 pip install -U aadc aadc-quantlib "QuantLib==1.38"   # optional: the AADC-enabled QuantLib
 ```
 
-The examples need `aadc` 2.39.0 or later. Wheels exist for CPython 3.10–3.14 on Linux (x86-64, AArch64), macOS (Apple
-silicon) and Windows (x86-64), with NumPy 2. Install and upgrade `aadc` and `aadc-quantlib` together; the QuantLib
+The examples need `aadc` 2.39.0 or later, and the QuantLib GPU notebook 2.39.1 or later (`requirements.txt` asks for
+2.39.1). Wheels exist for CPython 3.10–3.14 on Linux (x86-64, AArch64), macOS (Apple silicon) and Windows (x86-64),
+with NumPy 2. Install and upgrade `aadc` and `aadc-quantlib` together; the QuantLib
 examples compare against the standard `QuantLib` 1.38. Without a licence file `aadc` runs as the Community Edition:
 free for non-commercial and academic use, with an internal commercial evaluation for 60 days from first use. It prints
 one line saying so at the first recording ([Installation](https://matlogica.com/docs/2.39.0/python/install.html),
@@ -156,11 +157,13 @@ every delta matches plain-QuantLib bumps (1e-6 of the total absolute delta): yes
 
 [`notebooks/ql-irs-gpu/aadc_ql_irs_gpu.ipynb`](notebooks/ql-irs-gpu/aadc_ql_irs_gpu.ipynb) records QuantLib inside a
 `loop_reduce` over Hull–White paths and replays it on the GPU. For 300 swaps on 49,152 paths × 21 dates, one valuation
-of the exposure profile plus 18 adjoint Greeks took 3.39 ms on an NVIDIA RTX PRO 5000 Blackwell (`sass-fast`) and
-10.5 ms on an Apple M5 Max GPU (`metal-fast`), in single precision, in single runs on shared machines. On one thread of
-the same machine's CPU the kernel took 705 ms (AMD EPYC 7643) and 546 ms (Apple M5 Max) in double precision; in single
-precision the EPYC took 402 ms. The GPU results agree with the double-precision CPU results within 0.0001 Monte Carlo
-standard errors. **See the executed notebooks with GPU results:**
+of the exposure profile plus 18 adjoint Greeks took 3.40 ms on an NVIDIA RTX PRO 5000 Blackwell (`sass-fast`) and
+10.4 ms on an Apple M5 Max GPU (`metal-fast`), in single precision, in single runs on machines that also run other
+work. The same kernel on the CPU's thread pool (`aadc.set_thread_pool_size`) took 28.7 ms on the AMD EPYC 7643 in
+single precision (`jit-f32` on 32 threads: the NVIDIA GPU is 8.45× faster, like for like) and 48.9 ms on all 18 cores
+of the Apple M5 Max in double precision (the GPU is 4.7× faster); on one CPU thread it took 729 ms and 555 ms in
+double precision. The GPU results agree with the double-precision CPU results within 0.0001 Monte Carlo standard errors.
+**See the executed notebooks with GPU results:**
 [NVIDIA RTX PRO 5000](notebooks/ql-irs-gpu/results/nvidia-rtx-pro-5000.ipynb),
 [Apple M5 Max](notebooks/ql-irs-gpu/results/apple-m5-max.ipynb) and
 [AMD gfx1036](notebooks/ql-irs-gpu/results/amd-gfx1036.ipynb).

@@ -46,7 +46,11 @@ whichever loop engines this machine has:
 `compile()` keeps that loop on the CPU, says why, and issues a `LoopEngineFallbackWarning`. The notebook therefore runs
 on any machine. Without a GPU it shows the CPU results and lists why each GPU engine was not used.
 
-**You need:** `aadc` 2.39.0 or later, `pip install -U aadc aadc-quantlib` and `pip install QuantLib==1.38 pandas
+On the CPU, `aadc.set_thread_pool_size(n)` spreads the same `jit` / `jit-f32` replay over `n` threads. Every pool size
+gives the same results to the last bit; the default, no pool, can differ from them in the last bits. Section 9 times
+the CPU on all cores, so the summary compares the GPU with the whole CPU as well as with one thread.
+
+**You need:** `aadc` 2.39.1 or later, `pip install -U aadc aadc-quantlib` and `pip install QuantLib==1.38 pandas
 matplotlib`. In `aadc-quantlib` every QuantLib `Real` is an `aadc.idouble`. The standard `QuantLib` wheel (plain
 doubles) is the reference. **On Linux with an AMD GPU**, start Jupyter with `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384` in
 the environment, so that the HIP runtime can still be loaded after `import aadc`; the other engines do not need it.
@@ -88,6 +92,9 @@ if sys.platform == "darwin":
 else:
     GPU_ENGINES = ["sass-fast", "sass", "ptx-fast", "ptx", "amdgpu-fast", "amdgpu"]
 CPU_ENGINES = ["jit", "jit-f32"]
+if not hasattr(aadc, "set_thread_pool_size"):
+    raise RuntimeError(f"this notebook needs aadc 2.39.1 or later (aadc.set_thread_pool_size); found aadc "
+                       f"{aadc.__version__}. Upgrade with: pip install -U aadc")
 
 if sys.platform == "linux" and "optional_static_tls" not in os.environ.get("GLIBC_TUNABLES", ""):
     print("note: GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384 is not set; with an AMD GPU the amdgpu engines\n"
@@ -669,6 +676,9 @@ Each check compares against something computed independently.
 4. **Adjoint vs bump-and-revalue**: central differences (bump $10^{-7}$) of the double-precision replay, all 18
    inputs, in Monte Carlo standard errors.
 5. **Every engine used vs the CPU in double precision**: avg EPE and the 18 Greeks, in Monte Carlo standard errors.
+6. **The CPU thread pool changes no bits**: the value, every loop output and the 18 Greeks of `jit` (and of `jit-f32`
+   where it runs) are bit-identical at every pool size that section 9 times. For reference, it also shows how far
+   they are from the replay without a pool (size 0, used everywhere else), where only the last bits may differ.
 
 The standard errors come from `N_BATCHES` batches of the same paths (`kernel.set_loop_seed` moves a smaller kernel
 along the path sequence).
@@ -772,6 +782,40 @@ for eng, b in RUNS.items():
 verdict["5. avg EPE + 18 Greeks of every engine used vs CPU f64, worst"] = (
     ", ".join(f"{e} {v:.4f} s.e." for e, v in z5.items()) +
     f"  (tol 0.05 s.e.): {'PASS' if all(v <= 0.05 for v in z5.values()) else 'FAIL'}")
+
+# --- 6. CPU thread pool: the same bits on any number of threads
+POOL_CAP = {"jit": 64, "jit-f32": 32}       # more threads than this do not speed up one loop of that engine
+
+
+def pool_sizes(cap):
+    # 1 thread, the physical cores, the logical CPUs; each at most cap
+    return sorted({min(n, cap) for n in (1, H.physical_cores(), os.cpu_count() or 1)})
+
+
+POOL_ENGINES = [e for e in CPU_ENGINES if e in RUNS]
+POOL_SIZES = {e: pool_sizes(POOL_CAP[e]) for e in POOL_ENGINES}
+same_bits, vs_no_pool = {}, {}
+try:
+    for eng in POOL_ENGINES:
+        b = RUNS[eng]
+        b.set_inputs(INPUTS0)
+        no_pool = np.r_[b.fwdgrad(), b.raw(), b.grads()]
+        outs = []
+        for n in POOL_SIZES[eng]:
+            aadc.set_thread_pool_size(n)
+            outs.append(np.r_[b.fwdgrad(), b.raw(), b.grads()])
+        aadc.set_thread_pool_size(0)
+        same_bits[eng] = all(o.tobytes() == outs[0].tobytes() for o in outs[1:])
+        vs_no_pool[eng] = np.max(np.abs(outs[0] - no_pool) / np.maximum(np.abs(no_pool), 1.0))
+        b.fwdgrad()                                   # leave the workspace as the no-pool replay left it
+finally:
+    aadc.set_thread_pool_size(0)
+N_COMPARED = len(no_pool)
+verdict["6. CPU thread pool: value, outputs and 18 Greeks at every pool size"] = (
+    "; ".join(f"{e} on {', '.join(map(str, POOL_SIZES[e]))} threads: "
+              f"{'bit-identical' if same_bits[e] else 'DIFFERENT'} (vs no pool: {vs_no_pool[e]:.1e} relative)"
+              for e in POOL_ENGINES) +
+    f"  ({N_COMPARED} numbers each; tol: identical bits): {'PASS' if all(same_bits.values()) else 'FAIL'}")
 VERDICT = pd.DataFrame({"": verdict})
 VERDICT
 """)
@@ -781,22 +825,31 @@ md(r"""
 
 Wall-clock time of one valuation at `N` paths: forward + reverse (the value distribution, the EPE and the 18 Greeks).
 Median ± IQR over `REPS` calls, after one untimed call. Calls alternate between two markets, so nothing can be reused.
-The CPU rows use one thread. The GPU engines compute in single precision (f32), `jit` in double (f64) and `jit-f32` in
-single. This is one session on this machine: read the times as upper bounds, not as a benchmark. The plain-QuantLib row is the Python loop of check 3 scaled to `N` paths; its Greeks by
+The CPU rows here use one thread (no thread pool); section 9 runs the same CPU engines on all cores. The GPU engines
+compute in single precision (f32), `jit` in double (f64) and `jit-f32` in single. This is one session on this machine: read the times as upper bounds, not as a benchmark. The plain-QuantLib row is the Python loop of check 3 scaled to `N` paths; its Greeks by
 central bump-and-revalue would need 2 × 18 + 1 = 37 such valuations.
 """)
 
 code(r"""
 MARKETS = [INPUTS0, [v + 1e-4 if i < N_Z else v for i, v in enumerate(INPUTS0)]]
-timing = {}
-for eng, b in RUNS.items():
+
+
+def time_fwdgrad(b):
+    # median and IQR of REPS forward + reverse calls, alternating between the two markets
     k = [0]
 
-    def call(b=b, k=k):
+    def call():
         b.set_inputs(MARKETS[k[0] % 2]); k[0] += 1
         return b.fwdgrad()
     with H.gpu_fallback_notices() as notes:
         s = H.summarize(H.time_calls(call, REPS))
+    return s, notes
+
+
+timing, MED = {}, {}
+for eng, b in RUNS.items():
+    s, notes = time_fwdgrad(b)
+    MED[eng] = s
     where = "GPU f32" if eng in GPU_ENGINES else ("CPU f32, 1 thread" if eng == "jit-f32" else "CPU f64, 1 thread")
     timing[f"{eng} ({where})"] = {
         "forward + reverse (ms)": H.fmt_ms(s), "median (ms)": s["median_ms"],
@@ -809,7 +862,45 @@ TIMING.drop(columns="median (ms)")
 """)
 
 md(r"""
-## 9. Summary
+## 9. CPU on all cores
+
+`aadc.set_thread_pool_size(n)` starts one thread pool for the whole process. A `loop_reduce` replay on the `jit` and
+`jit-f32` engines then splits its paths across the `n` threads, in the forward and in the reverse pass. The recording,
+the compiled kernel and the workspace stay the same. With any pool, the paths are summed in one fixed order, so every
+pool size gives the same bits (check 6).
+
+The sweep tries 1 thread, the number of physical cores and the number of logical CPUs, each at most 64 threads for
+`jit` and 32 for `jit-f32` (in our measurements, more threads did not make one loop faster). Each is timed as in
+section 8. The fastest is the "all cores" figure in the summary. At the end the pool is set back to 0, the default.
+""")
+
+code(r"""
+pool_rows, ALL_CORES = {}, {}
+try:
+    for eng in POOL_ENGINES:
+        prec = "f64" if eng == "jit" else "f32"
+        one = MED[eng]["median_ms"]
+        pool_rows[f"{eng} ({prec}), no pool"] = {"threads": 1, "forward + reverse (ms)": H.fmt_ms(MED[eng]),
+                                                 "speed-up vs no pool": "1.0×"}
+        for n in POOL_SIZES[eng]:
+            aadc.set_thread_pool_size(n)
+            s, _ = time_fwdgrad(RUNS[eng])
+            pool_rows[f"{eng} ({prec}), pool of {n}"] = {"threads": n, "forward + reverse (ms)": H.fmt_ms(s),
+                                                         "speed-up vs no pool": f"{one / s['median_ms']:.1f}×"}
+            if eng not in ALL_CORES or s["median_ms"] < ALL_CORES[eng][1]["median_ms"]:
+                ALL_CORES[eng] = (n, s)
+finally:
+    aadc.set_thread_pool_size(0)
+print(f"{H.cpu_description()}; fastest: " +
+      ", ".join(f"{e} on {n} threads, {H.fmt_ms(s)} ms" for e, (n, s) in ALL_CORES.items()))
+pd.DataFrame(pool_rows).T
+""")
+
+md(r"""
+## 10. Summary
+
+One valuation with the 18 Greeks (forward + reverse) on each engine used, from sections 8 and 9. The ratios compare
+the fastest GPU engine with the CPU on all cores; the comparison with one CPU thread is labelled as such.
 """)
 
 code(r"""
@@ -818,6 +909,25 @@ print(f"N = {N:,} paths, {ND} dates, {len(TRADES)} swaps; GPU engines used: {ON_
 for e in GPU_ENGINES:
     if e not in ON_GPU:
         print(f"  not used: {e}: {rows[e]['reason'] or 'ran on the CPU at replay'}")
+PREC = {"jit": "f64", "jit-f32": "f32"}
+summary = {f"GPU {e} (f32)": MED[e] for e in ON_GPU}
+for e in POOL_ENGINES:
+    summary[f"CPU {e} ({PREC[e]}), 1 thread"] = MED[e]
+    n = ALL_CORES[e][0]
+    summary[f"CPU {e} ({PREC[e]}), all cores ({n} thread{'s' if n > 1 else ''})"] = ALL_CORES[e][1]
+display(pd.DataFrame({k: {"forward + reverse (ms)": H.fmt_ms(s)} for k, s in summary.items()}).T)
+if ON_GPU:
+    best = min(ON_GPU, key=lambda e: MED[e]["median_ms"])
+    g = MED[best]["median_ms"]
+    for e in POOL_ENGINES:
+        n, s = ALL_CORES[e]
+        like = "both f32: like for like" if e == "jit-f32" else "f32 vs f64"
+        print(f"GPU {best} vs CPU {e} on all cores ({n} thread{'s' if n > 1 else ''}): {s['median_ms'] / g:,.3g}×  ({like})")
+    print(f"GPU {best} vs CPU jit on 1 thread: {MED['jit']['median_ms'] / g:,.3g}×  (one CPU thread, f32 vs f64)")
+else:
+    for e in POOL_ENGINES:
+        n, s = ALL_CORES[e]
+        print(f"CPU {e}: all cores ({n} thread{'s' if n > 1 else ''}) vs 1 thread: {MED[e]['median_ms'] / s['median_ms']:.3g}× faster")
 n_pass = sum("PASS" in v for v in verdict.values())
 print(f"checks: {n_pass} of {len(verdict)} pass")
 assert n_pass == len(verdict), VERDICT
@@ -825,7 +935,7 @@ assert n_pass == len(verdict), VERDICT
 
 
 nb = nbf.v4.new_notebook(cells=CELLS)
-nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3 (ipykernel)", "language": "python"}
 nb.metadata["language_info"] = {"name": "python"}
 out = pathlib.Path(__file__).with_name("aadc_ql_irs_gpu.ipynb")
 nbf.write(nb, out)
