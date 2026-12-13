@@ -29,7 +29,7 @@ plain QuantLib and against bump-and-revalue.
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
-pip install -U aadc aadc-quantlib          # aadc 2.39.1 or later
+pip install -U aadc aadc-quantlib          # aadc 2.39.1 or later; the results are from 2.41.0
 pip install "QuantLib==1.38" pandas matplotlib jupyterlab
 # Linux with an AMD GPU only: let the HIP runtime load after aadc
 export GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384

@@ -38,9 +38,10 @@ print("d legs[1] / d a =", round(d[al[1]][aa][0], 10),
       " closed form:", round(float(np.sum(paths[:, 2] ** 2)), 10))
 ok = ok and abs(d[al[1]][aa][0] - np.sum(paths[:, 2] ** 2)) < 1e-10 and legs.shape == (2,) and rows.shape == (50, 2)
 
-# While recording the body is called twice, both on sample 0: once with an
-# idouble (the call that is recorded), then once with recording paused and a
-# plain float (the check that the body keeps no state). The other samples'
+# While recording the body is called three times, all on sample 0: once with
+# an idouble (the call that is recorded), then twice with recording paused and
+# a plain float (the two paused results must be equal: the check that the body
+# keeps no state). The other samples'
 # record-time values come from the recorded body, not from Python.
 seen = []
 with aadc.record_kernel():
@@ -56,5 +57,5 @@ plain_sum = aadc.loop_reduce(lambda r: r * r, [1.0, 2.0, 3.0], reduce="sum")
 plain_map = aadc.loop_map(lambda r: r * r, [1.0, 2.0, 3.0])
 print("outside a recording:", plain_sum, plain_map)
 
-ok = ok and seen == ["idouble", "float"] and plain_sum == 14.0 and list(plain_map) == [1.0, 4.0, 9.0]
+ok = ok and seen == ["idouble", "float", "float"] and plain_sum == 14.0 and list(plain_map) == [1.0, 4.0, 9.0]
 print("values and derivatives match the closed forms:", "yes" if ok else "NO")

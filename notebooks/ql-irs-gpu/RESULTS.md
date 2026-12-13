@@ -3,10 +3,10 @@
 Ordinary QuantLib C++ code (curves, swaps, the discounting engine) from the AADC-enabled QuantLib (the
 `aadc-quantlib` wheel from PyPI: QuantLib 1.38 with its sources adapted to AADC's active number type), recorded once by
 `aadc` and replayed on an NVIDIA, an Apple and an AMD GPU and on their CPUs, with no CUDA, Metal or HIP code written
-for it. One valuation plus 18 adjoint Greeks took **3.40 ms** on the NVIDIA GPU, **8.45× faster than its CPU in the
-same precision** (28.7 ms, `jit-f32` on 32 threads, the sweep's cap, of 48 cores), and **10.4 ms** on the Apple GPU,
-**4.7× faster than all 18 CPU cores** (48.9 ms, `jit` in double precision). On the AMD machine the CPU on all cores
-(17.3 ms) is faster than its small integrated GPU (229 ms). These are single runs: read the times as upper bounds. In
+for it. One valuation plus 18 adjoint Greeks took **3.39 ms** on the NVIDIA GPU, **8.55× faster than its CPU in the
+same precision** (29.0 ms, `jit-f32` on 32 threads, the sweep's cap, of 48 cores), and **10.7 ms** on the Apple GPU,
+**4.89× faster than all 18 CPU cores** (52.2 ms, `jit` in double precision). On the AMD machine the CPU on all cores
+(19.3 ms) is faster than its small integrated GPU (229 ms). These are single runs: read the times as upper bounds. In
 single precision on the GPU, the results agree with the CPU double-precision replay within 0.0001 Monte Carlo
 standard errors on all three, and the CPU results are bit-identical at every pool size tried.
 
@@ -29,18 +29,16 @@ is replayed on every engine. On the CPU it runs on one thread without a pool, an
 of logical CPUs, at most 64 threads for `jit` and 32 for `jit-f32` (in our measurements more threads did not make one
 loop faster). The fastest pool size is the "all cores" row.
 
-**Software, the same on all three machines:** aadc 2.39.1, aadc-quantlib 1.38.10 and QuantLib 1.38, Python 3.13, no
+**Software, the same on all three machines:** aadc 2.41.0, aadc-quantlib 1.38.10 and QuantLib 1.38, Python 3.13, no
 licence file (Community Edition).
 
-**Which run.** One run per machine on 2026-12-11. Each time is the median ± IQR of 5 calls after one untimed call, as
+**Which run.** One run per machine on 2026-12-13. Each time is the median ± IQR of 5 calls after one untimed call, as
 the notebook reports it. Other load during the runs:
-- NVIDIA machine: the GPU was reserved for the run. In the first 7 seconds (set-up, before any timing) other load was 4
-  to 5 CPU cores, mostly two services that restart when the GPU is reserved; from then on, through all the timings,
-  other processes used less than one core. The rule, fixed before the run: repeat until a run whose other load stays
-  at or below one core after the first 15 seconds, and take the first such run. It was the first attempt. Earlier
-  runs that day, with the notebook before a wording change, gave the same all-cores times when the machine was quiet
-  (`jit` 31.2 to 31.8 ms, `jit-f32` 28.6 to 29.3 ms) and 45 to 47 ms for `jit` while a virtual machine on the same
-  host kept 3 to 15 cores busy.
+- NVIDIA machine: the GPU was reserved for the run. In the first 7 seconds (set-up, before any timing) the load
+  sampler counted 3 to 5 CPU cores of other load, nearly all of it one Python process it could not attribute (it may
+  be the notebook's own kernel starting); from then on, through all the timings, other processes used at most 0.7
+  cores. The rule, fixed before the run: repeat until a run whose other load stays at or below one core after the
+  first 15 seconds, and take the first such run. It was the first attempt.
 - Apple machine: a virtual machine kept about one CPU core busy.
 - AMD machine: other processes kept about three CPU cores busy. The machine's NVIDIA card was hidden from the run
   (`CUDA_VISIBLE_DEVICES=-1`, `HIP_VISIBLE_DEVICES=0`), so only the AMD GPU was used.
@@ -57,29 +55,31 @@ the notebook reports it. Other load during the runs:
 | | NVIDIA RTX PRO 5000 Blackwell | Apple M5 Max | AMD Radeon gfx1036 (integrated) |
 |---|---|---|---|
 | CPU of the same machine | AMD EPYC 7643, 48 cores, 96 logical CPUs | Apple M5 Max, 18 cores, 18 logical CPUs | AMD Ryzen 9 9950X3D2, 16 cores, 32 logical CPUs |
-| **GPU f32, fast engine** | **3.40 ± 0.01** (`sass-fast`) | **10.4 ± 0.0** (`metal-fast`) | 229.3 ± 1.1 (`amdgpu-fast`) |
-| GPU f32, standard engine | 4.35 ± 0.01 (`sass`) | 10.9 ± 0.2 (`metal`) | 270.5 ± 0.7 (`amdgpu`) |
-| **CPU f32, `jit-f32`, all cores** | **28.7 ± 1.4** (32 threads ³) | — ¹ | **17.3 ± 0.7** (32 threads) |
-| **CPU f64, `jit`, all cores** | **31.1 ± 0.3** (64 threads) | **48.9 ± 0.7** (18 threads) | **31.8 ± 0.6** (32 threads) |
-| CPU f32, `jit-f32`, 1 thread | 392.8 ± 2.3 | — ¹ | 189.0 ± 0.3 |
-| CPU f64, `jit`, 1 thread | 729.1 ± 8.5 | 554.8 ± 2.2 | 388.0 ± 2.8 |
-| **best GPU f32 vs CPU `jit-f32` on all cores** (both f32: like for like) | **8.45×** | — ¹ | 0.0755× (the CPU is faster) |
-| best GPU f32 vs CPU `jit` on all cores (f32 vs f64) | 9.16× | 4.7× | 0.139× (the CPU is faster) |
-| best GPU f32 vs CPU `jit` on **1 thread** (f32 vs f64) | 215× | 53.3× | 1.69× |
-| plain QuantLib, Python loop, 1 thread, f64, **value only**, scaled to 49,152 paths ² | 63,731 | 29,127 | 32,010 |
+| GPU f32, fast engine | **3.39 ± 0.01** (`sass-fast`) | 11.0 ± 0.3 (`metal-fast`) ⁴ | **229.1 ± 0.3** (`amdgpu-fast`) |
+| GPU f32, standard engine | 4.36 ± 0.01 (`sass`) | **10.7 ± 0.7** (`metal`) ⁴ | 232.2 ± 1.1 (`amdgpu`) |
+| **CPU f32, `jit-f32`, all cores** | **29.0 ± 1.7** (32 threads ³) | — ¹ | **19.3 ± 3.2** (32 threads) |
+| **CPU f64, `jit`, all cores** | **31.6 ± 3.5** (48 threads) | **52.2 ± 0.5** (18 threads) | **31.3 ± 0.5** (32 threads) |
+| CPU f32, `jit-f32`, 1 thread | 396.9 ± 3.1 | — ¹ | 209.6 ± 10.3 |
+| CPU f64, `jit`, 1 thread | 723.2 ± 8.2 | 563.3 ± 1.3 | 419.7 ± 20.1 |
+| **best GPU f32 vs CPU `jit-f32` on all cores** (both f32: like for like) | **8.55×** | — ¹ | 0.0843× (the CPU is faster) |
+| best GPU f32 vs CPU `jit` on all cores (f32 vs f64) | 9.31× | 4.89× | 0.137× (the CPU is faster) |
+| best GPU f32 vs CPU `jit` on **1 thread** (f32 vs f64) | 213× | 52.8× | 1.83× |
+| plain QuantLib, Python loop, 1 thread, f64, **value only**, scaled to 49,152 paths ² | 64,328 | 29,814 | 32,182 |
 
 The ratios are the ones each notebook prints in its summary (section 10), from the unrounded medians. "All cores" is
-the fastest pool size of section 9. Against one thread without a pool it is 23.4× faster (`jit`) and 13.7× (`jit-f32`)
-on the EPYC, 11.3× on the M5 Max, and 12.2× and 10.9× on the Ryzen. A pool of one thread is 9–22 % slower than no
+the fastest pool size of section 9. Against one thread without a pool it is 22.9× faster (`jit`) and 13.7× (`jit-f32`)
+on the EPYC, 10.8× on the M5 Max, and 13.4× and 10.9× on the Ryzen. A pool of one thread is 7–14 % slower than no
 pool. On the AMD machine the CPU beats the small integrated GPU: that run shows that the AMD path works end to end and
 gives the same numbers, not that it is fast.
 
-¹ There is no single-precision CPU JIT on Apple silicon yet: `compile()` kept `jit-f32` on the CPU loop and said why
-  (see the engine table in the notebook), so there is no like-for-like single-precision CPU figure.
+¹ `jit-f32` is not a loop engine on Apple silicon: `compile(loop_engines="jit-f32")` raises `ValueError` there, with
+  the reason (see the engine table in the notebook), so there is no like-for-like single-precision CPU figure.
 ² Timed on 16 paths and scaled linearly. Its Greeks by central bump-and-revalue would need 2 × 18 + 1 = 37 such
   valuations.
 ³ The sweep stops `jit-f32` at 32 threads (in our measurements more did not make one loop faster), so on this 48-core
   CPU it did not run on every core; the like-for-like ratio is against that best single-precision CPU time.
+⁴ "Best GPU" is the faster of the two engines in this run: on the Apple GPU that was `metal` (10.7 ms) rather than
+  `metal-fast` (11.0 ms), within run-to-run noise of each other.
 
 `ptx` / `ptx-fast` on the NVIDIA GPU: `compile()` kept the loop on the CPU because this loop body's PTX is larger
 than aadc's limit for PTX compiled at the first replay ("2689 KB of PTX text (limit 1024 KB)"). `sass` / `sass-fast`

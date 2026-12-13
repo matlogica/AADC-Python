@@ -26,10 +26,12 @@ except ValueError:
 states.append(aadc.is_recording())
 print("recording after an exception?", states[-1])
 
-# Optional: JIT-compile the kernel to machine code for the scalar Workspace path.
-# It never raises for a valid backend name; if the backend is unavailable,
-# replay falls back to the interpreter with identical numbers.
-info = kernel.compile()
+# Optional: JIT-compile the kernel to machine code for the scalar Workspace path
+# ('scalar': one lane; compile() with no argument picks the best
+# vector target, whose workspaces hold several lanes). It never raises for a
+# valid backend name; if the backend is unavailable, replay falls back to the
+# interpreter with identical numbers.
+info = kernel.compile("scalar")
 print("compiled forward kernels:", info["forward_kernels"] > 0)
 
 ws = kernel.create_workspace()

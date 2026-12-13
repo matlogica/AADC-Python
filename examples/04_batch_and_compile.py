@@ -3,12 +3,14 @@
 Timings depend on the machine this runs on -- read the RATIO, not the
 milliseconds.
 
-`compile()` with no argument installs the portable scalar JIT, which runs
-on every platform. `compile('auto')` installs the host's VECTOR JIT ('jit' on x86-64,
+`compile('auto')` (also what `compile()` with no argument does) installs the
+best vector JIT this machine and licence run (on x86-64 the AVX2 JIT in the
+Community Edition, the AVX-512 JIT where a licence has the 'avx512' feature;
 'arm64-jit' on AArch64 -- free on macOS, licensed on Linux AArch64), which
-evaluates several scenarios per instruction -- the one to use for `aadc.evaluate()` over a batch. The
-first `compile()` on a kernel is the one that counts, so pick the backend
-before the first call.
+evaluates several scenarios per instruction -- the one to use for
+`aadc.evaluate()` over a batch. Where no vector JIT is available, 'auto' is
+the portable scalar JIT (`compile('scalar')`), one scenario at a time. The
+report's 'target' names what was installed.
 """
 import math
 import time
@@ -49,7 +51,7 @@ f.stop_recording()
 print(f"recorded  : {f.num_passive_warnings()} passive warnings")
 
 report = f.compile('auto')
-print(f"compiled  : backend={report['backend']}, "
+print(f"compiled  : backend={report['backend']}, target={report['target']}, "
       f"forward={report['forward_kernels']}, reverse={report['reverse_kernels']}, "
       f"unavailable={report['unavailable']}")
 

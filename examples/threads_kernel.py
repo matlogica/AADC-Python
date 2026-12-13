@@ -65,7 +65,8 @@ print("3. two kernels recorded in two threads started together, each equal to on
 # 4. One thread changes the kernel (compile with another loop-engine plan)
 # while others replay it. A call that changes the kernel waits for the
 # replays in progress, and a replay waits for it: each replay runs on one
-# plan, and its value agrees with the reference to rounding.
+# plan, and its value agrees with the reference to rounding. 'scalar' compiles
+# the rest of the tape for the single-lane workspaces the readers use.
 stop = threading.Event()
 plans = ["jit", {}]
 
@@ -73,22 +74,25 @@ plans = ["jit", {}]
 def recompile():
     i = 0
     while not stop.is_set():
-        k.compile(loop_engines=plans[i % 2]); i += 1
+        k.compile("scalar", loop_engines=plans[i % 2]); i += 1
 
 
 bad = []
 
 
 def replays():
-    for _ in range(200):
-        ws = k.create_workspace()
-        ws.set_val(aS0, 105.0); ws.set_val(asig, 0.25)
-        ws.forward()
-        if not np.isclose(ws.val(apv), ref, rtol=1e-12, atol=0):
-            bad.append(ws.val(apv))
+    try:
+        for _ in range(200):
+            ws = k.create_workspace(kind="scalar")
+            ws.set_val(aS0, 105.0); ws.set_val(asig, 0.25)
+            ws.forward()
+            if not np.isclose(ws.val(apv), ref, rtol=1e-12, atol=0):
+                bad.append(ws.val(apv))
+    except Exception as e:                   # a reader that dies is a failure, not a pass
+        bad.append(repr(e))
 
 
-ws = k.create_workspace(); ws.set_val(aS0, 105.0); ws.set_val(asig, 0.25); ws.forward()
+ws = k.create_workspace(kind="scalar"); ws.set_val(aS0, 105.0); ws.set_val(asig, 0.25); ws.forward()
 ref = ws.val(apv)
 t0 = threading.Thread(target=recompile); t0.start()
 readers = [threading.Thread(target=replays) for _ in range(4)]

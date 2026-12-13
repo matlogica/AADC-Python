@@ -42,9 +42,10 @@ whichever loop engines this machine has:
 | `amdgpu`, `amdgpu-fast` | AMD GPU (Linux, ROCm HIP runtime) | single |
 | `metal`, `metal-fast` | Apple GPU (macOS 15 or later) | single |
 
-`-fast` variants use faster approximate `exp`/`log`/division. An engine that this machine cannot run is not an error:
-`compile()` keeps that loop on the CPU, says why, and issues a `LoopEngineFallbackWarning`. The notebook therefore runs
-on any machine. Without a GPU it shows the CPU results and lists why each GPU engine was not used.
+`-fast` variants use faster approximate `exp`/`log`/division. An engine that this machine cannot run does not stop the
+notebook: `compile()` keeps that loop on the CPU, says why, and issues a `LoopEngineFallbackWarning`. (`jit-f32` on
+Apple silicon is the exception: it is not a loop engine there, so `compile()` raises `ValueError`, and the notebook
+keeps that loop on the CPU itself and shows the reason.) The notebook therefore runs on any machine. Without a GPU it shows the CPU results and lists why each GPU engine was not used.
 
 On the CPU, `aadc.set_thread_pool_size(n)` spreads the same `jit` / `jit-f32` replay over `n` threads. Every pool size
 gives the same results to the last bit; the default, no pool, can differ from them in the last bits. Section 9 times
@@ -480,7 +481,7 @@ r = record(N_PILOT, mode="map", seed=SEED + 1000, thresholds=[[]] * ND)
 assert r.kernel.num_passive_warnings() == 0, r.kernel.passive_warnings()[:5]
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
-    r.kernel.compile(loop_engines="jit")
+    r.kernel.compile("scalar", loop_engines="jit")     # scalar JIT: the single-lane workspace below
 ws = r.kernel.create_workspace(kind="scalar")
 for h, x in zip(r.inputs, INPUTS0):
     ws.set_val(h, x)
@@ -509,9 +510,10 @@ _ = gc.collect()
 md(r"""
 ## 5. One kernel, many engines
 
-`kernel.compile(loop_engines=E)` puts the recorded loop on engine `E` without recording again. A `Run` is one
-recording, one engine and one single-lane workspace: one forward pass values all `N` paths, and one reverse pass
-gives the 18 Greeks.
+`kernel.compile("scalar", loop_engines=E)` puts the recorded loop on engine `E` without recording again; `"scalar"`
+compiles the rest of the tape, the part outside the loop, for the single-lane workspace (without it, that part would
+replay interpreted). A `Run` is one recording, one engine and one single-lane workspace: one forward pass values all
+`N` paths, and one reverse pass gives the 18 Greeks.
 
 An engine counts as **used** here only if all three of these hold:
 1. `compile()` reports that engine for the loop;
@@ -519,7 +521,8 @@ An engine counts as **used** here only if all three of these hold:
    replay; `gpu_helpers.gpu_fallback_notices` collects that notice);
 3. for a single-precision GPU engine, the results are not bit-identical to the double-precision CPU results.
 
-Every engine that cannot run here is listed with the reason `compile()` gives.
+Every engine that cannot run here is listed with the reason `compile()` gives (a warning, or a `ValueError` for an
+engine this machine has no loop engine for, such as `jit-f32` on Apple silicon; the loop then stays on the CPU).
 """)
 
 code(r"""
@@ -530,8 +533,18 @@ class Run:
         self.r = record(n, **kw)
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            st = self.r.kernel.compile(loop_engines=engine)["loop_engines"].get(LOOP, {})
-        self.compile_says, self.reason = st.get("engine", "cpu"), st.get("reason")
+            try:
+                st = self.r.kernel.compile("scalar", loop_engines=engine)["loop_engines"].get(LOOP, {})
+            except ValueError as e:     # jit-f32 on arm64 is not a loop engine: keep the CPU loop, show why
+                if "not a loop engine" not in str(e):
+                    raise                   # any other ValueError (e.g. a misspelled engine name) is a real error
+                self.r.kernel.compile("scalar", loop_engines="cpu")
+                st = {"engine": "cpu", "reason": str(e)}
+        # "engine" is the canonical name of the engine that runs the loop ("cpu": the block's own CPU loop);
+        # "requested" is the engine as written (aadc 2.41.0 and later; before, "engine" was the name as written)
+        self.canonical = st.get("engine", "cpu")
+        self.compile_says = "cpu" if self.canonical == "cpu" else st.get("requested", self.canonical)
+        self.reason = st.get("reason")
         self.fallback_warned = any(issubclass(x.category, aadc.LoopEngineFallbackWarning) for x in w)
         self.notices = []
         self.ws = self.r.kernel.create_workspace(kind="scalar")
@@ -610,13 +623,15 @@ rows, RUNS = {}, {"jit": cpu}
 for eng in GPU_ENGINES + ["jit-f32"]:
     b = Run(N, eng)
     ok = b.used(CPU_RAW)
-    rows[eng] = {"compile() reports": b.compile_says, "LoopEngineFallbackWarning": b.fallback_warned,
+    rows[eng] = {"compile() reports": b.compile_says, "engine": b.canonical,
+                 "LoopEngineFallbackWarning": b.fallback_warned,
                  "'ran on the CPU' notices": len(b.notices), "used": ok, "reason": (b.reason or "")[:150]}
     if ok:
         RUNS[eng] = b
     else:
         b.free()
-rows["jit"] = {"compile() reports": cpu.compile_says, "LoopEngineFallbackWarning": cpu.fallback_warned,
+rows["jit"] = {"compile() reports": cpu.compile_says, "engine": cpu.canonical,
+               "LoopEngineFallbackWarning": cpu.fallback_warned,
                "'ran on the CPU' notices": len(cpu.notices), "used": cpu.used(CPU_RAW), "reason": cpu.reason or ""}
 ON_GPU = [e for e in GPU_ENGINES if e in RUNS]
 ENGINE = ON_GPU[0] if ON_GPU else None

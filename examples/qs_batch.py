@@ -8,11 +8,12 @@ with aadc.record_kernel() as kernel:
     f_res = np.exp(x / y + z).mark_as_output()
 
 # Compile once, before the first replay. 'auto' picks the processor's vector
-# JIT, which runs several scenarios per instruction. Optional: without it the
-# replay is interpreted and gives the same numbers, more slowly.
+# JIT, which runs several scenarios per instruction; 'target' names it.
+# Optional: without it the replay is interpreted and gives the same numbers,
+# more slowly.
 info = kernel.compile("auto")
 print("compiled:", info["forward_kernels"], "forward and",
-      info["reverse_kernels"], "reverse kernel(s) on backend", repr(info["backend"]))
+      info["reverse_kernels"], "reverse kernel(s) on target", repr(info["target"]))
 
 # One array per input: a row per scenario. A scalar is broadcast to every row.
 inputs = {

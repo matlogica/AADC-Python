@@ -2,6 +2,7 @@
 kernel. A backend this machine or this licence cannot install installs
 nothing, and the result says why. What this script prints does not depend on
 which backends installed here."""
+import platform
 import warnings
 
 import numpy as np
@@ -47,10 +48,11 @@ for backend in (None, "scalar", "jit", "avx2", "auto", "avx512", "avx2-c", "scal
     print(f"{str(backend):12} {'yes' if same else 'NO':28} {'yes' if installed or explained else 'NO'}")
 
 # Single-precision workspaces replay the whole kernel in float.
+VEC = "avx2" if platform.machine().lower() in ("x86_64", "amd64") else "arm64"   # this CPU's vector kind
 k, aS, av, ap = record()
-ws64, ws32 = k.create_workspace(kind="avx2"), k.create_workspace(kind="avx2-f32")
+ws64, ws32 = k.create_workspace(kind=VEC), k.create_workspace(kind=VEC + "-f32")
 for ws in (ws64, ws32):
     ws.set_val(aS, 105.0); ws.set_val(av, 0.25); ws.forward()
-print(f"\nlanes: 'avx2' {len(ws64.val(ap))}, 'avx2-f32' {len(ws32.val(ap))}")
-print("'avx2-f32' workspace agrees with 'avx2' to 1e-6:",
+print(f"\nlanes: '{VEC}' {len(ws64.val(ap))}, '{VEC}-f32' {len(ws32.val(ap))}")
+print(f"'{VEC}-f32' workspace agrees with '{VEC}' to 1e-6:",
       "yes" if np.allclose(ws32.val(ap)[0], ws64.val(ap)[0], rtol=1e-6, atol=0) else "NO")
